@@ -6,7 +6,7 @@ import {SINFO,S_ORDER,kDayShort,kIntervals} from '../sabitler.js';
 import {cloudStatusText,openCloud} from './bulut-ekrani.js';
 import {sec} from './html.js';
 import {closeOverlay,openDialog,openSheet,overlay} from './overlay.js';
-import {cycleTheme,themeLabel} from './tema.js';
+import {PALETTES,paletteLabel,palettePref,setPalette,setTheme,themeLabel,themePref} from './tema.js';
 import {dayKey,dm,esc,fmt} from '../yardimcilar.js';
 
 /* ── settings sheet ── */
@@ -29,9 +29,9 @@ export function openSettings(){
       <div style="flex:1"><div style="font-weight:500">Analiz ve kurallar</div><div class="muted small">Toparlanma, eşikler, öneri ve denge hesabının tüm sabitleri</div></div>
       <span style="font-size:20px">›</span></div>
     <hr class="d">
-    <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="stheme"><div style="font-size:22px">🌓</div>
-      <div style="flex:1"><div style="font-weight:500">Tema</div><div class="muted small">Sistem / Açık / Koyu</div></div>
-      <span class="chip sel" id="sthemev">${themeLabel()}</span></div>
+    <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="stheme"><div style="font-size:22px">🎨</div>
+      <div style="flex:1"><div style="font-weight:500">Tema ve görünüm</div><div class="muted small">${paletteLabel()} · ${themeLabel()}</div></div>
+      <span style="font-size:20px">›</span></div>
     <hr class="d">
     <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="stoday"><div style="font-size:22px">↺</div>
       <div style="flex:1"><div style="font-weight:500">Bugünü sıfırla</div><div class="muted small">Sadece bugünkü set kayıtları ve işaretler silinir</div></div></div>
@@ -45,7 +45,7 @@ export function openSettings(){
     overlay.querySelector('#tdo').onclick=()=>{resetToday();closeOverlay();};};
   overlay.querySelector('#sdate').onchange=ev=>{if(ev.target.value){setStart(new Date(ev.target.value+'T00:00:00'));closeOverlay();}};
   overlay.querySelector('#sint').onchange=ev=>setTestInterval(+ev.target.value);
-  overlay.querySelector('#stheme').onclick=()=>{cycleTheme();overlay.querySelector('#sthemev').textContent=themeLabel();};
+  overlay.querySelector('#stheme').onclick=()=>openThemeSheet();
   overlay.querySelector('#scloud').onclick=()=>openCloud();
   overlay.querySelector('#scfg').onclick=()=>openConfig();
   overlay.querySelector('#sreset').onclick=()=>{
@@ -92,11 +92,35 @@ export function openConfig(){
    ${num('Hafif (1) → toparlanmaya + saat','cf_painStrain1',c.painStrain[1],6)}
    ${num('Orta (2) → toparlanmaya + saat','cf_painStrain2',c.painStrain[2],6)}
    ${num('Şiddetli (3) → toparlanmaya + saat','cf_painStrain3',c.painStrain[3],6)}
+   ${sec('Direnç bandı ayarları','Bantlı egzersizlerde özel tablo boş bırakıldığında kg farkına göre tekrar, RPE ve toparlanma bu kurallarla ölçeklenir')}
+   <div style="padding:5px 0"><label class="fld">Bantlar (kg, virgülle ayır)</label><input type="text" id="cf_bandList" value="${esc((c.bands&&c.bands.list||[5,10,15,25,35]).join(', '))}"></div>
+   ${num('Referans bant (kg — hedeflerin baz alındığı bant)','cf_bandRefKg',c.bands.refKg,5)}
+   ${num('Her 5 kg farkta hedef değişimi (%)','cf_bandRepPct',c.bands.repPctPer5Kg,5)}
+   ${num('Her 5 kg farkta RPE değişimi','cf_bandRpe',c.bands.rpePer5Kg,0.5)}
+   ${num('Her 5 kg farkta toparlanma değişimi (%)','cf_bandRecPct',c.bands.recPctPer5Kg,5)}
    <div style="height:16px"></div>`);
-  const nmap={cf_openBelow:'openBelow',cf_lowBelow:'lowBelow',cf_window:'window',cf_gapOpen:'gapOpen',cf_gapLow:'gapLow',cf_balanceRatio:'balanceRatio',cf_impactFactor:'impactFactor',cf_lookbackHours:'lookbackHours',cf_overloadMult:'overloadMult',cf_setContrib:'setContrib',cf_spaceMinHours:'spaceMinHours',cf_gtgRpe:'gtgRpe',cf_painHalfLevel:'painHalfLevel',cf_painSkipLevel:'painSkipLevel',cf_painStrain1:'painStrain.1',cf_painStrain2:'painStrain.2',cf_painStrain3:'painStrain.3',cf_rpe_f8:'rpe.f8',cf_rpe_f7:'rpe.f7',cf_rpe_f6:'rpe.f6',cf_rpe_f5:'rpe.f5',cf_rpe_f0:'rpe.f0'};
+  const nmap={cf_openBelow:'openBelow',cf_lowBelow:'lowBelow',cf_window:'window',cf_gapOpen:'gapOpen',cf_gapLow:'gapLow',cf_balanceRatio:'balanceRatio',cf_impactFactor:'impactFactor',cf_lookbackHours:'lookbackHours',cf_overloadMult:'overloadMult',cf_setContrib:'setContrib',cf_spaceMinHours:'spaceMinHours',cf_gtgRpe:'gtgRpe',cf_painHalfLevel:'painHalfLevel',cf_painSkipLevel:'painSkipLevel',cf_painStrain1:'painStrain.1',cf_painStrain2:'painStrain.2',cf_painStrain3:'painStrain.3',cf_rpe_f8:'rpe.f8',cf_rpe_f7:'rpe.f7',cf_rpe_f6:'rpe.f6',cf_rpe_f5:'rpe.f5',cf_rpe_f0:'rpe.f0',cf_bandRefKg:'bands.refKg',cf_bandRepPct:'bands.repPctPer5Kg',cf_bandRpe:'bands.rpePer5Kg',cf_bandRecPct:'bands.recPctPer5Kg'};
   for(const id in nmap){const el=overlay.querySelector('#'+id);if(el)el.onchange=()=>{const v=parseFloat((el.value||'').replace(',','.'));if(!isNaN(v))setCfg(nmap[id],v);};}
+  const blEl=overlay.querySelector('#cf_bandList');if(blEl)blEl.onchange=()=>{const arr=blEl.value.split(/[,;\s]+/).map(x=>parseFloat(x)).filter(x=>!isNaN(x)&&x>0).sort((a,b)=>a-b);if(arr.length){setCfg('bands.list',[...new Set(arr)]);}};
   for(const s of S_ORDER){const el=overlay.querySelector('#cf_rec_'+s);if(el)el.onchange=()=>{const v=parseFloat(el.value);if(!isNaN(v)&&v>0)setCfg('recovery.'+s,v);};}
   const ga=overlay.querySelector('#cf_gapAux');if(ga)ga.onchange=()=>{S.cfg.gapAux=ga.checked;changed();};
   overlay.querySelectorAll('#cf_halfDays [data-hd]').forEach(b=>b.onclick=()=>{const d=+b.dataset.hd,i=S.cfg.halfDays.indexOf(d);if(i>=0)S.cfg.halfDays.splice(i,1);else S.cfg.halfDays.push(d);b.classList.toggle('sel');changed();});
   overlay.querySelector('#cfgreset').onclick=()=>{resetCfg();openConfig();};
+}
+export function openThemeSheet(){
+  const curT=themePref(),curP=palettePref();
+  const modeBtns=[['system','Sistem'],['light','Açık'],['dark','Koyu']].map(([v,l])=>`<button type="button" class="${curT===v?'on':''}" data-th="${v}">${l}</button>`).join('');
+  const palCards=PALETTES.map(p=>`<div class="palcard ${curP===p.id?'sel':''}" data-pal="${p.id}">
+    <div class="swatches">${p.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div>
+    <div style="flex:1"><div style="font-weight:600;font-size:14.5px">${esc(p.name)}</div><div class="muted tiny">${esc(p.desc)}</div></div>
+    <div class="palchk">${curP===p.id?'✓':''}</div></div>`).join('');
+  openSheet(`<div style="display:flex;align-items:center;gap:8px"><div class="title-lg" style="flex:1">🎨 Tema ve görünüm</div><button class="text" id="thback">‹ Ayarlar</button></div>
+    <div class="muted small" style="margin:6px 0 12px">Görünüm modunu ve renk paletini seç. Değişiklikler anında uygulanır.</div>
+    <label class="fld">Görünüm modu</label>
+    <div class="seg" id="thmodes">${modeBtns}</div>
+    ${sec('Renk paletleri')}
+    <div id="thpals">${palCards}</div>`);
+  overlay.querySelector('#thback').onclick=()=>openSettings();
+  overlay.querySelectorAll('#thmodes [data-th]').forEach(b=>b.onclick=()=>{setTheme(b.dataset.th);openThemeSheet();});
+  overlay.querySelectorAll('#thpals [data-pal]').forEach(c=>c.onclick=()=>{setPalette(c.dataset.pal);openThemeSheet();});
 }

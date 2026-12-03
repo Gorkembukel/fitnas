@@ -1,6 +1,6 @@
 // Olay delegasyonu: data-act / data-nav tıklamaları.
 import {S} from './durum.js';
-import {addDay,addLog,addOneoff,addRehabLog,removeCustom,removeDay,removeOneoff,resetExercise,resetToday,setPain,setPainAction,toggleActive,toggleRehabActive,toggleSignal,undoLast,undoLastRehabLog} from './eylemler.js';
+import {addDay,addLog,addOneoff,addRehabLog,removeCustom,removeDay,removeOneoff,resetExercise,resetToday,setExerciseBand,setPain,setPainAction,toggleActive,toggleRehabActive,toggleSignal,undoLast,undoLastRehabLog} from './eylemler.js';
 import {oneoffTarget,target} from './mantik/program.js';
 import {rehabEx} from './mantik/rehab.js';
 import {openLog,openPainMenu} from './sayfalar/bugun.js';
@@ -26,10 +26,11 @@ document.body.addEventListener('click',ev=>{
     case 'settings':openSettings();break;
     case 'resettoday':openDialog(`<div class="title-md">Bugünkü veriler sıfırlansın mı?</div><div class="muted small" style="margin-top:8px">Bugün kaydettiğin setler ve işaretler silinir. Program, geçmiş, rekorlar ve ölçümler etkilenmez.</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:18px"><button class="text" data-close>Vazgeç</button><button class="fill" id="tdo2">Bugünü sıfırla</button></div>`);overlay.querySelector('#tdo2').onclick=()=>{resetToday();closeOverlay();};break;
     case 'sig':toggleSignal(dayKey(dOnly(new Date())),el.dataset.area);break;
-    case 'addset':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));addLog(id,t.v,e.rpe);showToast(`${e.name}: ${fmt(t.v)} ${e.unit} kaydedildi`,()=>undoLast(id));break;}
+    case 'addset':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));const r=t.rpe??e.rpe;addLog(id,t.v,r,t.band);showToast(`${e.name}${t.band?` (${fmt(t.band)} kg)`:''}: ${fmt(t.v)} ${e.unit} kaydedildi`,()=>undoLast(id));break;}
+    case 'setband':setExerciseBand(id,+el.dataset.kg);break;
     case 'undoset':{undoLast(id);const e=S.ex(id);showToast(`${e?e.name:'Set'}: son set geri alındı`);break;}
-    case 'timer':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));openTimer(e,t.v);break;}
-    case 'metro':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));openMetro(e,t.v);break;}
+    case 'timer':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));openTimer(e,t.v,null,null,t.rpe??e.rpe,t.band);break;}
+    case 'metro':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));openMetro(e,t.v,null,null,t.rpe??e.rpe,t.band);break;}
     case 'spread':U.spreadOn=!U.spreadOn;render();break;
     case 'addoneoff':openOneoffPicker();break;
     case 'painmenu':openPainMenu(S.ex(id));break;

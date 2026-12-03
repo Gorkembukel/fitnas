@@ -4,14 +4,48 @@ import {effSets,painStatus} from './agri.js';
 import {kGrpOrder} from '../sabitler.js';
 import {dOnly,dayKey,diffDays,dt,pad,sameDay,weekday} from '../yardimcilar.js';
 
+/* ── bant yardımcıları ── */
+export function bandListFor(e){
+  const list=new Set((S.cfg.bands&&S.cfg.bands.list)||[]);
+  if(e&&e.bandCfg)for(const k of Object.keys(e.bandCfg)){const n=parseFloat(k);if(n>0)list.add(n);}
+  if(e&&e.band>0)list.add(e.band);
+  return [...list].sort((a,b)=>a-b);
+}
+export function activeBand(e){
+  if(!e||!e.bandMode)return null;
+  if(e.band!=null&&e.band>0)return e.band;
+  const list=bandListFor(e);
+  const ref=(S.cfg.bands&&S.cfg.bands.refKg)||15;
+  return list.includes(ref)?ref:(list[0]||ref);
+}
+export function bandValues(e,bandKg){
+  const bCfg=S.cfg.bands||{refKg:15,repPctPer5Kg:15,rpePer5Kg:1,recPctPer5Kg:10};
+  const kg=bandKg!=null?bandKg:activeBand(e);
+  if(!e||!e.bandMode||kg==null)return {kg:null,rpe:e?e.rpe:5,repMult:1,recMult:1,customV:null};
+  const ov=(e.bandCfg&&(e.bandCfg[kg]||e.bandCfg[String(kg)]))||null;
+  const ref=bCfg.refKg||15,diff5=(kg-ref)/5,dir=e.bandMode==='assist'?-1:1;
+  const autoRpe=Math.max(1,Math.min(10,Math.round(e.rpe+dir*diff5*(bCfg.rpePer5Kg??1))));
+  const rpe=(ov&&ov.rpe!=null&&ov.rpe!=='')?Math.max(1,Math.min(10,+ov.rpe)):autoRpe;
+  const repMult=Math.max(0.25,1-dir*diff5*((bCfg.repPctPer5Kg??15)/100));
+  const recMult=Math.max(0.5,Math.min(2,1+dir*diff5*((bCfg.recPctPer5Kg??10)/100)));
+  const customV=(ov&&ov.v!=null&&ov.v!==''&&+ov.v>0)?+ov.v:null;
+  return {kg,rpe,repMult,recMult,customV};
+}
 /* ── program mantığı ── */
 export function weekNo(d){return Math.floor(Math.max(0,diffDays(d,S.start))/7)+1;}
-export function target(e,d){
+export function target(e,d,bandKg){
   if(!e.targets.length)return null;
   const w=weekNo(d), t=e.targets[(w-1)%e.targets.length];
   if(t.sets===0)return null;
   const cycle=Math.floor((w-1)/4);
   let v=t.v+e.step*cycle, sets=t.sets, wd=weekday(d);
+  if(e.bandMode){
+    const bv=bandValues(e,bandKg);
+    if(bv.customV!==null){const tg0=e.targets[0]&&e.targets[0].v?e.targets[0].v:t.v;const scale=tg0>0?t.v/tg0:1;v=Math.max(1,Math.round(bv.customV*scale+e.step*cycle));}
+    else v=Math.max(1,Math.round(v*bv.repMult));
+    if(e.halfRec&&S.cfg.halfDays.includes(wd))sets=Math.max(1,Math.ceil(sets/2));
+    return {sets,v,band:bv.kg,rpe:bv.rpe};
+  }
   if(e.halfRec&&S.cfg.halfDays.includes(wd))sets=Math.max(1,Math.ceil(sets/2));
   return {sets,v};
 }
@@ -52,8 +86,8 @@ export function oneoffTarget(e,day){return target(e,day)||{sets:(e.targets[0]?e.
 /* ── gün içine yayma (spread) ── */
 export function spreadPlan(today){
   const rem=[];
-  for(const e of todayList(today)){const es=effSets(e,today);const t=target(e,today);const half=painStatus(e,today).mode==='half';const left=es-countOn(e.id,today);if(left>0)rem.push({e,total:es,left,v:t.v,extra:false,half});}
-  for(const e of oneoffsOn(dayKey(today))){if(todayList(today).some(x=>x.id===e.id))continue;const es=effSets(e,today);const t=oneoffTarget(e,today);const half=painStatus(e,today).mode==='half';const left=es-countOn(e.id,today);if(left>0)rem.push({e,total:es,left,v:t.v,extra:true,half});}
+  for(const e of todayList(today)){const es=effSets(e,today);const t=target(e,today);const half=painStatus(e,today).mode==='half';const left=es-countOn(e.id,today);if(left>0)rem.push({e,total:es,left,v:t.v,rpe:t.rpe??e.rpe,band:t.band??null,extra:false,half});}
+  for(const e of oneoffsOn(dayKey(today))){if(todayList(today).some(x=>x.id===e.id))continue;const es=effSets(e,today);const t=oneoffTarget(e,today);const half=painStatus(e,today).mode==='half';const left=es-countOn(e.id,today);if(left>0)rem.push({e,total:es,left,v:t.v,rpe:t.rpe??e.rpe,band:t.band??null,extra:true,half});}
   const seq=[],recM={},recS={};let idx=0;const total=rem.reduce((a,r)=>a+r.left,0);
   while(seq.length<total){
     let best=null,bs=-1e9;
@@ -64,7 +98,7 @@ export function spreadPlan(today){
       for(const sy in r.e.systems)if(r.e.systems[sy]>=1&&recS[sy]!=null){const g=idx-recS[sy];if(g<cd)s-=(cd-g)*4;}
       if(s>bs){bs=s;best=r;}}
     if(!best)break;best.left--;
-    seq.push({e:best.e,setNo:best.total-best.left,total:best.total,v:best.v,extra:best.extra,half:best.half});
+    seq.push({e:best.e,setNo:best.total-best.left,total:best.total,v:best.v,rpe:best.rpe,band:best.band,extra:best.extra,half:best.half});
     for(const m in best.e.muscles)if(best.e.muscles[m]>=1)recM[m]=idx;
     for(const sy in best.e.systems)if(best.e.systems[sy]>=1)recS[sy]=idx;
     idx++;}
