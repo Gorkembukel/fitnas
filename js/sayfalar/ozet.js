@@ -3,7 +3,7 @@ import {S,sessionLabel} from '../durum.js';
 import {addMetric} from '../eylemler.js';
 import {painAt,painStatus} from '../mantik/agri.js';
 import {monthAgg} from '../mantik/analiz.js';
-import {currentChain,doneMap,doneSetsOn,oneoffIds,oneoffTarget,oneoffsOn,phaseOf,plannedOn,plannedSets,schedChangesOn,streak,target,weekNo} from '../mantik/program.js';
+import {activeBand,currentChain,doneMap,doneSetsOn,oneoffIds,oneoffTarget,oneoffsOn,phaseOf,plannedOn,plannedSets,schedChangesOn,streak,target,weekNo} from '../mantik/program.js';
 import {bestOf} from '../mantik/rekor.js';
 import {M_ORDER,PAIN_AMBER,PAIN_AREAS,PAIN_LVL,PHASE,SINFO,S_ORDER,kDayNames,kGrpOrder,kKinds,kMonths} from '../sabitler.js';
 import {U} from '../ui/durum-ui.js';
@@ -152,6 +152,9 @@ export function exProgress(e,today,ws){
   const from=Date.now()-7*86400000,recent=S.logs.filter(l=>l.e===e.id&&l.t>from);
   const done=recent.length,pct=expected===0?0:Math.round(done*100/expected);
   const avgRpe=recent.length?recent.reduce((a,l)=>a+l.r,0)/recent.length:null;
+  let bandLine='';if(e.bandMode){const byB={};for(const l of S.logs)if(l.e===e.id&&l.b>0)if(byB[l.b]==null||l.v>byB[l.b])byB[l.b]=l.v;
+    const ks=Object.keys(byB).map(Number).sort((a,b)=>a-b);
+    bandLine=ks.length?` · 🎀 bant en iyi: ${ks.map(k=>fmt(k)+'kg '+fmt(byB[k])).join(', ')}`:` · 🎀 aktif ${fmt(activeBand(e))} kg`;}
   let msg,col;
   if(expected===0){msg='Bu hafta planda yok.';col='var(--onvar)';}
   else if(pct>=90&&avgRpe!==null&&avgRpe<=6){msg='Hedefi rahat tamamlıyorsun. Bir sonraki hafta hedefine geçmeye hazırsın.';col='var(--green)';}
@@ -162,7 +165,7 @@ export function exProgress(e,today,ws){
     bars+=`<div class="b"><div style="font-size:10.5px">${counts[i]}</div><div class="col" style="height:${hgt}px;opacity:${i===3?1:.43}"></div><div class="tiny muted" style="font-size:10px">${i===3?'bu':'-'+(3-i)+'h'}</div></div>`;}
   return `<div class="card tight"><div style="display:flex;align-items:flex-start;gap:8px">
     <div style="flex:1"><div style="font-weight:600;font-size:15px">${esc(e.name)}</div>
-      <div class="muted" style="font-size:12.5px;margin-top:2px">Son 7 gün: ${done}/${expected} set (${pct}%)${avgRpe!==null?' · ort. RPE '+avgRpe.toFixed(1):''}${best!==null?' · en iyi '+fmt(best)+' '+esc(e.unit):''}</div></div>
+      <div class="muted" style="font-size:12.5px;margin-top:2px">Son 7 gün: ${done}/${expected} set (${pct}%)${avgRpe!==null?' · ort. RPE '+avgRpe.toFixed(1):''}${best!==null?' · en iyi '+fmt(best)+' '+esc(e.unit):''}${bandLine}</div></div>
     <div class="bars">${bars}</div></div>
     <div style="margin-top:8px">${exTags(e)}</div>
     <div style="margin-top:8px;font-size:13px;color:${col};font-weight:500">${esc(msg)}</div></div>`;

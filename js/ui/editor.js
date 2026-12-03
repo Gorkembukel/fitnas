@@ -2,7 +2,7 @@
 import {S} from '../durum.js';
 import {removeCustom,resetExercise,saveExercise} from '../eylemler.js';
 import {kCatalog} from '../katalog.js';
-import {autoTargets,detectAuto} from '../mantik/program.js';
+import {autoTargets,bandListFor,bandValues,detectAuto} from '../mantik/program.js';
 import {exRecovery} from '../mantik/toparlanma.js';
 import {MINFO,M_ORDER,SINFO,S_ORDER,kDayShort} from '../sabitler.js';
 import {sec} from './html.js';
@@ -13,10 +13,13 @@ import {esc,fmt} from '../yardimcilar.js';
 export function openEditor(id){
   const base=id?S.ex(id):null,isCat=base&&!base.custom;
   const st={unit:base?base.unit:'tekrar',rpe:base?base.rpe:5,impact:base?base.impact:false,halfRec:base?base.halfRec:false,
+    bandMode:base?(base.bandMode||''):'',band:base?(base.band??null):null,bandCfg:base&&base.bandCfg?JSON.parse(JSON.stringify(base.bandCfg)):{},
     days:new Set(base?base.days:[]),prim:new Set(base?Object.keys(base.muscles).filter(k=>base.muscles[k]>=1):[]),
     aux:new Set(base?Object.keys(base.muscles).filter(k=>base.muscles[k]<1):[]),
     primS:new Set(base?Object.keys(base.systems).filter(k=>base.systems[k]>=1):[]),
     auxS:new Set(base?Object.keys(base.systems).filter(k=>base.systems[k]<1):[])};
+  let bands=bandListFor({bandCfg:st.bandCfg,band:st.band});
+  if(st.bandMode&&(st.band==null||!bands.includes(st.band))){const ref=(S.cfg.bands&&S.cfg.bands.refKg)||15;st.band=bands.includes(ref)?ref:(bands[0]||ref);}
   const tg=base?base.targets.map(t=>({sets:t.sets,v:t.v})):[{sets:3,v:10}];while(tg.length<4)tg.push({sets:tg[0].sets,v:tg[0].v});
   const flat=tg.every(t=>t.sets===tg[0].sets&&t.v===tg[0].v);
   const auto=flat?null:detectAuto(tg);
@@ -69,6 +72,15 @@ export function openEditor(id){
     <div class="swrow"><label class="sw"><input type="checkbox" id="ehalf" ${st.halfRec?'checked':''}><span class="tr"></span><span class="kn"></span></label><div>Çar/Paz günleri yarım hacim</div></div>
     <div style="height:8px"></div><div id="erh">Varsayılan zorluk (RPE): ${st.rpe}</div>
     <input type="range" min="1" max="10" step="1" value="${st.rpe}" id="erpe">
+    ${sec('Direnç bandı','Aynı egzersizi farklı kg bantlarla yapıyorsan buradan aç. Her kg için özel hedef/RPE girebilirsin; boş bıraktıkların kurallardan otomatik hesaplanır.')}
+    <div class="seg" id="ebmode"><button type="button" class="${!st.bandMode?'on':''}" data-bm="">Yok</button><button type="button" class="${st.bandMode==='resist'?'on':''}" data-bm="resist">Dirençli (+kg zor)</button><button type="button" class="${st.bandMode==='assist'?'on':''}" data-bm="assist">Destekli (+kg kolay)</button></div>
+    <div id="pband" style="display:${st.bandMode?'block':'none'};margin-top:10px">
+      <div id="bandrows"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+        <input type="number" inputmode="decimal" id="bnewkg" placeholder="Ekstra bant (kg)" style="flex:1;padding:8px">
+        <button type="button" class="out" id="baddkg">＋ Bant ekle</button>
+      </div>
+    </div>
     <div style="height:10px"></div><label class="fld">Tempo (sn, opsiyonel) — ör. 3-1-1-0 (iniş-bekle-çıkış-bekle). Tekrar birimli egzersizlerde 🎵 metronom açar.</label>
     <input type="text" id="etempo" inputmode="numeric" value="${base?esc(base.tempo||''):''}" placeholder="3-1-1-0">
     <div style="height:10px"></div><label class="fld">İyileşme süresi (saat, opsiyonel) — boş bırakırsan ana sistemlerinin en uzunundan türetilir</label>
@@ -98,8 +110,38 @@ export function openEditor(id){
   autoPrev();
   const grp=(sel,set,ds)=>overlay.querySelectorAll(sel+' [data-'+ds+']').forEach(b=>b.onclick=()=>{const raw=b.dataset[ds];const v=ds==='cd'?+raw:raw;if(set.has(v))set.delete(v);else set.add(v);b.classList.toggle('sel');});
   grp('#edays',st.days,'cd');grp('#eprim',st.prim,'m');grp('#eaux',st.aux,'m');grp('#eprims',st.primS,'s');grp('#eauxs',st.auxS,'s');
-  overlay.querySelector('#erpe').oninput=ev=>{st.rpe=+ev.target.value;overlay.querySelector('#erh').textContent=`Varsayılan zorluk (RPE): ${st.rpe}`;};
+  const baseVNow=()=>{const v=tmode.m==='flat'?num('#sv'):tmode.m==='auto'?num('#abase'):num('#tv0');return (!isNaN(v)&&v>0)?v:10;};
+  const syncBandInputs=()=>{const box=overlay.querySelector('#bandrows');if(!box)return;
+    box.querySelectorAll('[data-bv]').forEach(inp=>{const kg=inp.dataset.bv,v=parseFloat((inp.value||'').replace(',','.'));const rpeEl=box.querySelector(`[data-br="${kg}"]`);const rv=rpeEl?parseFloat((rpeEl.value||'').replace(',','.')):NaN;
+      const rec={};if(!isNaN(v)&&v>0)rec.v=v;if(!isNaN(rv)&&rv>=1&&rv<=10)rec.rpe=Math.round(rv);
+      if(rec.v!=null||rec.rpe!=null)st.bandCfg[kg]=rec;else delete st.bandCfg[kg];});};
+  const renderBandRows=()=>{const box=overlay.querySelector('#bandrows');if(!box)return;
+    if(!st.bandMode){box.innerHTML='';return;}
+    const bv0=baseVNow();
+    if(st.band==null||!bands.includes(st.band)){const ref=(S.cfg.bands&&S.cfg.bands.refKg)||15;st.band=bands.includes(ref)?ref:(bands[0]||ref);}
+    let html='<div class="gridband"><div class="gh">Aktif</div><div class="gh">Bant</div><div class="gh">Hedef ('+esc(st.unit)+')</div><div class="gh">RPE</div>';
+    for(const kg of bands){const ov=st.bandCfg[kg]||st.bandCfg[String(kg)]||{};
+      const autoB=bandValues({rpe:st.rpe,bandMode:st.bandMode,bandCfg:{}},kg);
+      const autoV=Math.max(1,Math.round(bv0*autoB.repMult));
+      html+=`<button type="button" class="bchip ${st.band===kg?'sel':''}" data-bpick="${kg}">${st.band===kg?'✓':'○'}</button>
+        <div style="font-weight:600;font-size:13.5px">${fmt(kg)} kg</div>
+        <input type="number" inputmode="decimal" data-bv="${kg}" value="${ov.v!=null?fmt(ov.v):''}" placeholder="${fmt(autoV)}" style="padding:7px;text-align:center">
+        <input type="number" inputmode="numeric" min="1" max="10" data-br="${kg}" value="${ov.rpe!=null?ov.rpe:''}" placeholder="${autoB.rpe}" style="padding:7px;text-align:center">`;
+    }
+    html+='</div><div class="muted tiny" style="margin-top:6px">Soluk sayılar otomatik tahmindir; üzerine yazarsan o bantta özel değer kullanılır.</div>';
+    box.innerHTML=html;
+    box.querySelectorAll('[data-bpick]').forEach(b=>b.onclick=()=>{syncBandInputs();st.band=+b.dataset.bpick;renderBandRows();});
+  };
+  overlay.querySelector('#ebmode').onclick=ev=>{const b=ev.target.closest('[data-bm]');if(!b)return;syncBandInputs();st.bandMode=b.dataset.bm;
+    overlay.querySelectorAll('#ebmode button').forEach(x=>x.classList.toggle('on',x===b));
+    overlay.querySelector('#pband').style.display=st.bandMode?'block':'none';renderBandRows();};
+  overlay.querySelector('#baddkg').onclick=()=>{syncBandInputs();const el=overlay.querySelector('#bnewkg');const kg=parseFloat((el.value||'').replace(',','.'));
+    if(!isNaN(kg)&&kg>0&&!bands.includes(kg)){bands=[...bands,kg].sort((a,b)=>a-b);st.band=kg;el.value='';renderBandRows();}};
+  ['#sv','#abase','#tv0'].forEach(s=>{const el=overlay.querySelector(s);if(el)el.addEventListener('input',()=>{syncBandInputs();if(st.bandMode)renderBandRows();});});
+  renderBandRows();
+  overlay.querySelector('#erpe').oninput=ev=>{st.rpe=+ev.target.value;overlay.querySelector('#erh').textContent=`Varsayılan zorluk (RPE): ${st.rpe}`;syncBandInputs();if(st.bandMode)renderBandRows();};
   overlay.querySelector('#esave').onclick=()=>{
+    syncBandInputs();
     const err=overlay.querySelector('#eerr'),name=overlay.querySelector('#ename').value.trim();
     let targets;
     if(tmode.m==='flat'){const s=parseInt(overlay.querySelector('#ss').value,10),v=num('#sv');
@@ -122,7 +164,8 @@ export function openEditor(id){
       rpe:st.rpe,impact:overlay.querySelector('#eimp').checked,halfRec:overlay.querySelector('#ehalf').checked,
       step:isNaN(num('#estep'))?0:num('#estep'),muscles,systems,targets,note:overlay.querySelector('#enote').value.trim(),
       tempo:(overlay.querySelector('#etempo').value||'').replace(/[^0-9-]/g,'').replace(/-+/g,'-').replace(/^-|-$/g,''),
-      recovery:(function(){const rv=parseFloat((overlay.querySelector('#erecovery').value||'').replace(',','.'));return isNaN(rv)||rv<=0?'':rv;})()};
+      recovery:(function(){const rv=parseFloat((overlay.querySelector('#erecovery').value||'').replace(',','.'));return isNaN(rv)||rv<=0?'':rv;})(),
+      bandMode:st.bandMode||'',band:st.bandMode?st.band:null,bandCfg:st.bandMode?st.bandCfg:{}};
     saveExercise(id,def);closeOverlay();};
   const rb=overlay.querySelector('#ereset');if(rb)rb.onclick=()=>{resetExercise(id);closeOverlay();};
   const db=overlay.querySelector('#edel');if(db)db.onclick=()=>{if(confirm('Bu özel egzersiz silinsin mi?')){removeCustom(id);closeOverlay();}};

@@ -222,11 +222,11 @@ export function libBrowse(){
   if(!list.length)h+=noteBox('Bu filtreye uyan egzersiz yok.');
   for(const e of list){
     const aux=[...Object.keys(e.muscles).filter(k=>e.muscles[k]<1).map(k=>MINFO[k].label),...Object.keys(e.systems).filter(k=>e.systems[k]<1).map(k=>SINFO[k].label)].join(', ');
-    const t0=e.targets[0];
+    const t0=target(e,new Date())||e.targets[0];
     h+=`<details class="ex"><summary><div style="display:flex;align-items:center;gap:8px"><div style="flex:1">
         <div style="font-weight:600;font-size:15px">${esc(e.name)}</div>
-        <div class="muted" style="font-size:12.5px;margin-top:2px">${esc(e.pattern)}${t0?' · '+t0.sets+'×'+fmt(t0.v)+' '+esc(e.unit):''}${S.active.has(e.id)?' · programda':''}</div></div>
-        ${S.overrides[e.id]?'<span class="badge">düzenlendi</span>':''}${e.custom?'<span class="badge">özel</span>':''}</div></summary>
+        <div class="muted" style="font-size:12.5px;margin-top:2px">${esc(e.pattern)}${t0?' · '+t0.sets+'×'+fmt(t0.v)+' '+esc(e.unit):''}${t0&&t0.band?' · 🎀 '+fmt(t0.band)+' kg':''}${S.active.has(e.id)?' · programda':''}</div></div>
+        ${e.bandMode?'<span class="badge">🎀 bantlı</span>':''}${S.overrides[e.id]?'<span class="badge">düzenlendi</span>':''}${e.custom?'<span class="badge">özel</span>':''}</div></summary>
       <div class="body">${exTags(e)}
         ${aux?`<div style="font-size:12.5px;margin-top:8px">Yardımcı: ${esc(aux)}</div>`:''}
         ${e.targets.length?`<div style="font-size:12.5px;margin-top:4px">Günler: ${e.days.map(d=>kDayShort[d-1]).join(', ')||'—'} · RPE ${e.rpe}${e.impact?' · darbe':''}</div>`:''}

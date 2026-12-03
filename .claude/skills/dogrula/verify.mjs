@@ -33,11 +33,17 @@ const legacyCustom = { id: 'c_eski', def: { name: 'Eski özel', note: '', patter
 const SCENARIOS = [
   ['Boş (ilk açılış)', {}],
   ['Gerçekçi veri (log + ağrı + ayar)', { antrenman_takip_v2: JSON.stringify({
-    start: new Date(now - 40 * 24 * H).toISOString(), active: ['push', 'squat', 'wallsit', 'chin', 'run', 'rope', 'row1', 'deadbug'],
-    logs: realisticLogs(), metrics: [{ k: 'Kilo (kg)', v: 80, t: now - 5 * 24 * H }], signals: {}, overrides: {}, maxes: [],
+    start: new Date(now - 40 * 24 * H).toISOString(), active: ['push', 'squat', 'wallsit', 'chin', 'run', 'rope', 'row1', 'deadbug', 'pallof'],
+    logs: realisticLogs().concat([{ e: 'pallof', t: now - 2 * H, v: 6, r: 7, b: 25 }]), metrics: [{ k: 'Kilo (kg)', v: 80, t: now - 5 * H * 24 }], signals: {},
+    overrides: { pallof: { name: 'Pallof press (bant)', note: 'Her yan ayrı set.', pattern: 'Core · rotasyon', unit: 'tekrar', days: [4], rpe: 5,
+      impact: false, halfRec: false, step: 0, tempo: '', recovery: '', bandMode: 'resist', band: 25, bandCfg: { 25: { v: 6, rpe: 7 } },
+      muscles: { coreRot: 1, core: 0.5 }, systems: { sinir: 1, kasGovde: 0.5 },
+      targets: [{ sets: 3, v: 8 }, { sets: 3, v: 8 }, { sets: 3, v: 10 }, { sets: 2, v: 8 }] } },
+    maxes: [{ e: 'pallof', v: 12, t: now - 10 * 24 * H, b: 15 }],
     testInterval: 28, schedLog: [], oneoff: [], pain: { tendonKol: 2, tendonDiz: 3 },
     painLog: [{ s: 'tendonKol', level: 2, t: now - 2 * H }, { s: 'tendonDiz', level: 3, t: now - H }], painAction: [],
-    cfg: { overloadMult: 1.2 }, sessionNames: { 3: 'Mobilite günü' }, custom: [],
+    cfg: { overloadMult: 1.2, bands: { list: [5, 10, 15, 25, 35], refKg: 15, repPctPer5Kg: 15, rpePer5Kg: 1, recPctPer5Kg: 10 } },
+    sessionNames: { 3: 'Mobilite günü' }, custom: [],
     rehab: { exercises: [{ id: 'rehab_1', def: { name: 'Omuz rotasyonu', note: '', pattern: 'Rehab', unit: 'tekrar', days: [1, 3, 5], rpe: 4,
       impact: false, halfRec: false, step: 0, tempo: '', recovery: '', muscles: { omuz: 1 }, systems: { tendonItme: 1 },
       targets: [{ sets: 2, v: 10 }, { sets: 2, v: 10 }, { sets: 2, v: 10 }, { sets: 2, v: 10 }] } }],
@@ -67,13 +73,17 @@ if (argIdx > 0) {
   try { await imp('main.js'); ok('açılış: main.js (applyTheme → load → render → cloudInit)'); }
   catch (e) { bad('açılış: main.js (applyTheme → load → render → cloudInit)', e); report(); }
   const { S, serialize, applyState } = await imp('durum.js');
-  const { addRehabLog, saveRehabExercise } = await imp('eylemler.js');
+  const { addLog, addRehabLog, saveRehabExercise, setExerciseBand } = await imp('eylemler.js');
   const { CFG_DEFAULT, S_ORDER } = await imp('sabitler.js');
   const { sysRecovery, sysThreshold } = await imp('mantik/toparlanma.js');
-  const { target } = await imp('mantik/program.js');
+  const { bandValues, target } = await imp('mantik/program.js');
   const { painStatus } = await imp('mantik/agri.js');
   const { PAGES, TABS, render } = await imp('ui/render.js');
   const { U } = await imp('ui/durum-ui.js');
+  const { PALETTES, palettePref, setPalette, setTheme, themePref } = await imp('ui/tema.js');
+  const { openConfig, openThemeSheet } = await imp('ui/ayarlar.js');
+  const { openEditor } = await imp('ui/editor.js');
+  const { overlay, closeOverlay } = await imp('ui/overlay.js');
 
   const MODES = { 1: ['balMode', [0, 1]], 2: ['progMode', [0, 1, 2]], 4: ['libMode', [0, 1, 2]], 5: ['rehabMode', [0, 1]] }; // sekme → alt segment
   for (let t = 0; t < PAGES.length; t++) {
@@ -93,6 +103,35 @@ if (argIdx > 0) {
   });
   check('cfg tüm CFG_DEFAULT anahtarlarını içeriyor', () => {
     const miss = Object.keys(CFG_DEFAULT).filter(k => !(k in S.cfg)); if (miss.length) throw new Error('eksik: ' + miss);
+    const missB = Object.keys(CFG_DEFAULT.bands).filter(k => !(k in S.cfg.bands)); if (missB.length) throw new Error('bands eksik: ' + missB);
+  });
+  check('bantlı egzersiz: kg değişince hedef tekrar, RPE ve toparlanma ölçeklenir', () => {
+    const pal = S.ex('pallof'); if (!pal) throw new Error('pallof yok');
+    const d = new Date(S.start.getTime() + 1000);
+    const t5 = target(pal, d, 5), t15 = target(pal, d, 15), t35 = target(pal, d, 35);
+    if (!(t5.v > t15.v && t15.v > t35.v)) throw new Error(`dirençli bantta tekrar azalmalı: 5kg=${t5.v}, 15kg=${t15.v}, 35kg=${t35.v}`);
+    if (!(t35.rpe > t15.rpe && t15.rpe > t5.rpe)) throw new Error(`dirençli bantta RPE artmalı: 5kg=${t5.rpe}, 15kg=${t15.rpe}, 35kg=${t35.rpe}`);
+    const assistEx = { ...pal, bandMode: 'assist', bandCfg: {} };
+    const a5 = target(assistEx, d, 5), a35 = target(assistEx, d, 35);
+    if (!(a35.v > a5.v && a35.rpe < a5.rpe)) throw new Error(`destekli bantta +kg kolaylaşmalı: 5kg=${JSON.stringify(a5)}, 35kg=${JSON.stringify(a35)}`);
+    const mLight = bandValues(pal, 5).recMult, mHeavy = bandValues(pal, 35).recMult;
+    if (!(mHeavy > mLight)) throw new Error(`recMult ağır bantta büyük olmalı: ${mLight} vs ${mHeavy}`);
+    const prevB = pal.band;
+    setExerciseBand('pallof', 10);
+    if (S.ex('pallof').band !== 10) throw new Error('setExerciseBand uygulanmadı');
+    addLog('pallof', 9, 5, 10);
+    if (S.logs[S.logs.length - 1].b !== 10) throw new Error('log bant kg alanı kaydedilmedi');
+    S.logs.pop();
+    if (prevB) setExerciseBand('pallof', prevB);
+  });
+  check('temalar ve ekranlar (tema seçici, editör, kurallar) hatasız açılır', () => {
+    for (const pal of PALETTES) { setPalette(pal.id); if (palettePref() !== pal.id) throw new Error('palet kaydedilmedi: ' + pal.id); }
+    setTheme('dark'); if (themePref() !== 'dark') throw new Error('tema kaydedilmedi');
+    setPalette('klasik'); setTheme('system');
+    openThemeSheet(); if (!overlay.innerHTML.includes('Tema ve görünüm')) throw new Error('tema sheet açılmadı');
+    openConfig(); if (!overlay.innerHTML.includes('Direnç bandı ayarları')) throw new Error('kurallar sheet band config içermiyor');
+    openEditor('pallof'); if (!overlay.innerHTML.includes('Direnç bandı')) throw new Error('editör band bölümü içermiyor');
+    closeOverlay();
   });
   check('sysRecovery sonlu ve ≥0, eşik >0 (tüm sistemler)', () => {
     for (const s of S_ORDER) {
@@ -135,7 +174,6 @@ if (argIdx > 0) {
   const { addOneoff, removeOneoff } = await imp('eylemler.js');
   const { oneoffIds } = await imp('mantik/program.js');
   const { dayKey, dOnly } = await imp('yardimcilar.js');
-  const { overlay, closeOverlay } = await imp('ui/overlay.js');
   check('bugüne özel egzersiz: picker açılır, ekle/kaldır çalışır', () => {
     openOneoffPicker();
     if (!overlay.innerHTML.includes('Bugüne özel egzersiz')) throw new Error('sheet açılmadı');

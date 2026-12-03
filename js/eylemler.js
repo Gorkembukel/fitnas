@@ -5,7 +5,11 @@ import {mergeCfg} from './sabitler.js';
 import {dOnly,dayKey,dt,sameDay} from './yardimcilar.js';
 
 /* ── kayıt ── */
-export function addLog(id,v,r){S.logs.push({e:id,t:Date.now(),v,r});changed();}
+export function addLog(id,v,r,b){const row={e:id,t:Date.now(),v,r};if(b!=null&&b>0)row.b=+b;S.logs.push(row);changed();}
+export function setExerciseBand(id,kg){const e=S.ex(id);if(!e)return;const b=kg>0?+kg:null;
+  if(e.custom){const c=S.custom.find(x=>x.id===id);if(c)c.band=b;}
+  else{const ov=S.overrides[id]||(S.overrides[id]=defOf(e));ov.band=b;}
+  S.reindex();changed();}
 export function undoLast(id){for(let i=S.logs.length-1;i>=0;i--){if(S.logs[i].e===id){S.logs.splice(i,1);break;}}changed();}
 export function toggleActive(id){S.active.has(id)?S.active.delete(id):S.active.add(id);changed();}
 export function removeCustom(id){S.custom=S.custom.filter(e=>e.id!==id);S.active.delete(id);delete S.overrides[id];S.schedLog=S.schedLog.filter(z=>z.e!==id);S.reindex();changed();}
@@ -26,14 +30,14 @@ export function logSched(id,oldD,newD){const now=Date.now(),o=new Set(oldD),n=ne
 export function saveExercise(id,def){
   const prevDays=id&&S.ex(id)?[...S.ex(id).days]:[];
   let sid=id;
-  if(id&&S.ex(id)&&S.ex(id).custom){const c=S.custom.find(x=>x.id===id);Object.assign(c,{name:def.name,pattern:def.pattern,unit:def.unit,days:def.days,rpe:def.rpe,impact:def.impact,halfRec:def.halfRec,step:def.step,muscles:def.muscles,systems:def.systems,targets:def.targets,note:def.note,tempo:def.tempo||'',recovery:def.recovery||''});}
+  if(id&&S.ex(id)&&S.ex(id).custom){const c=S.custom.find(x=>x.id===id);Object.assign(c,{name:def.name,pattern:def.pattern,unit:def.unit,days:def.days,rpe:def.rpe,impact:def.impact,halfRec:def.halfRec,step:def.step,muscles:def.muscles,systems:def.systems,targets:def.targets,note:def.note,tempo:def.tempo||'',recovery:def.recovery||'',bandMode:def.bandMode||'',band:def.band??null,bandCfg:def.bandCfg||{}});}
   else if(id){S.overrides[id]=def;}
-  else{sid='c_'+Date.now();S.custom.push(E(sid,def.name,{pattern:def.pattern,unit:def.unit,grp:'Özel',custom:true,muscles:def.muscles,systems:def.systems,days:def.days,targets:def.targets,rpe:def.rpe,step:def.step,impact:def.impact,halfRec:def.halfRec,note:def.note,tempo:def.tempo||'',recovery:def.recovery||''}));S.active.add(sid);}
+  else{sid='c_'+Date.now();S.custom.push(E(sid,def.name,{pattern:def.pattern,unit:def.unit,grp:'Özel',custom:true,muscles:def.muscles,systems:def.systems,days:def.days,targets:def.targets,rpe:def.rpe,step:def.step,impact:def.impact,halfRec:def.halfRec,note:def.note,tempo:def.tempo||'',recovery:def.recovery||'',bandMode:def.bandMode||'',band:def.band??null,bandCfg:def.bandCfg||{}}));S.active.add(sid);}
   logSched(sid,prevDays,def.days);
   S.reindex();changed();
 }
 export function resetExercise(id){delete S.overrides[id];S.schedLog=S.schedLog.filter(z=>z.e!==id);S.reindex();changed();}
-export function addMax(id,v,t){S.maxes.push({e:id,v,t:t??Date.now()});changed();}
+export function addMax(id,v,t,b){const row={e:id,v,t:t??Date.now()};if(b!=null&&b>0)row.b=+b;S.maxes.push(row);changed();}
 export function setPain(s,lvl){lvl=Math.max(0,Math.min(3,lvl|0));if((S.pain[s]||0)===lvl)return;S.pain[s]=lvl;S.painLog.push({s,level:lvl,t:Date.now()});changed();}
 export function setPainAction(id,mode){const key=dayKey(dOnly(new Date()));S.painAction=S.painAction.filter(x=>!(x.e===id&&x.d===key));if(mode&&mode!=='clear')S.painAction.push({e:id,d:key,mode});changed();}
 export function addOneoff(id,key){if(!S.oneoff.some(o=>o.e===id&&o.d===key))S.oneoff.push({e:id,d:key});changed();}

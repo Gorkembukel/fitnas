@@ -17,18 +17,23 @@ export const S={
   reindex(){this._idx={};for(const b of kCatalog)this._idx[b.id]=effective(b);for(const c of this.custom)this._idx[c.id]=c;},
 };
 export function sessionLabel(d){return S.sessionNames[d]||kSessions[d];}
+export function cloneBandCfg(bc){const out={};if(!bc)return out;for(const k in bc){const r=bc[k];if(r&&(r.v!=null||r.rpe!=null))out[k]={...(r.v!=null?{v:+r.v}:{}),...(r.rpe!=null?{rpe:+r.rpe}:{})};}return out;}
 export function effective(base){
   const ov=S.overrides[base.id]; if(!ov)return base;
   return Object.assign({},base,{name:ov.name,note:ov.note,pattern:ov.pattern,unit:ov.unit,days:ov.days,
-    rpe:ov.rpe,impact:ov.impact,halfRec:ov.halfRec,step:ov.step,muscles:ov.muscles,systems:ov.systems,targets:ov.targets,tempo:ov.tempo!=null?ov.tempo:base.tempo,recovery:ov.recovery!=null?ov.recovery:base.recovery});
+    rpe:ov.rpe,impact:ov.impact,halfRec:ov.halfRec,step:ov.step,muscles:ov.muscles,systems:ov.systems,targets:ov.targets,tempo:ov.tempo!=null?ov.tempo:base.tempo,recovery:ov.recovery!=null?ov.recovery:base.recovery,
+    bandMode:ov.bandMode!=null?ov.bandMode:(base.bandMode||''),band:ov.band!==undefined?ov.band:(base.band??null),bandCfg:ov.bandCfg!=null?cloneBandCfg(ov.bandCfg):cloneBandCfg(base.bandCfg)});
 }
 export function defaultActive(){return kCatalog.filter(e=>e.block===null).map(e=>e.id);}
 export function defOf(e){return {name:e.name,note:e.note,pattern:e.pattern,unit:e.unit,days:[...e.days],rpe:e.rpe,
-  impact:e.impact,halfRec:e.halfRec,step:e.step,tempo:e.tempo||'',recovery:e.recovery||'',muscles:{...e.muscles},systems:{...e.systems},
+  impact:e.impact,halfRec:e.halfRec,step:e.step,tempo:e.tempo||'',recovery:e.recovery||'',
+  bandMode:e.bandMode||'',band:e.band??null,bandCfg:cloneBandCfg(e.bandCfg),
+  muscles:{...e.muscles},systems:{...e.systems},
   targets:e.targets.map(t=>({sets:t.sets,v:t.v}))};}
 export function customToJ(e){return {id:e.id,def:defOf(e)};}
 export function customFromJ(j){const d=j.def;return E(j.id,d.name,{pattern:d.pattern,unit:d.unit,grp:'Özel',custom:true,
-  muscles:d.muscles,systems:d.systems,days:d.days,targets:d.targets,rpe:d.rpe,step:d.step,impact:d.impact,halfRec:d.halfRec,note:d.note,tempo:d.tempo||'',recovery:d.recovery||''});}
+  muscles:d.muscles,systems:d.systems,days:d.days,targets:d.targets,rpe:d.rpe,step:d.step,impact:d.impact,halfRec:d.halfRec,note:d.note,tempo:d.tempo||'',recovery:d.recovery||'',
+  bandMode:d.bandMode||'',band:d.band??null,bandCfg:cloneBandCfg(d.bandCfg)});}
 export function serialize(){return {start:S.start.toISOString(),active:[...S.active],logs:S.logs,metrics:S.metrics,
   signals:S.signals,overrides:S.overrides,maxes:S.maxes,testInterval:S.testInterval,schedLog:S.schedLog,oneoff:S.oneoff,pain:S.pain,painLog:S.painLog,painAction:S.painAction,cfg:S.cfg,sessionNames:S.sessionNames,custom:S.custom.map(customToJ),
   rehab:{exercises:S.rehab.exercises.map(customToJ),active:[...S.rehab.active],logs:S.rehab.logs},
