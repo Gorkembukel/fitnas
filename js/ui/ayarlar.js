@@ -1,11 +1,12 @@
 // Ayarlar ve "Analiz ve kurallar" ekranı.
 import {S,changed} from '../durum.js';
 import {resetAll,resetCfg,resetToday,setCfg,setStart,setTestInterval} from '../eylemler.js';
+import {buildPtPrompt} from '../mantik/analiz.js';
 import {weekNo} from '../mantik/program.js';
 import {SINFO,S_ORDER,kDayShort,kIntervals} from '../sabitler.js';
 import {cloudStatusText,openCloud} from './bulut-ekrani.js';
 import {sec} from './html.js';
-import {closeOverlay,openDialog,openSheet,overlay} from './overlay.js';
+import {closeOverlay,openDialog,openSheet,overlay,showToast} from './overlay.js';
 import {PALETTES,paletteLabel,palettePref,setPalette,setTheme,themeLabel,themePref} from './tema.js';
 import {dayKey,dm,esc,fmt} from '../yardimcilar.js';
 
@@ -33,6 +34,10 @@ export function openSettings(){
       <div style="flex:1"><div style="font-weight:500">Tema ve görünüm</div><div class="muted small">${paletteLabel()} · ${themeLabel()}</div></div>
       <span style="font-size:20px">›</span></div>
     <hr class="d">
+    <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="spt"><div style="font-size:22px">🤖</div>
+      <div style="flex:1"><div style="font-weight:500">PT için program özeti al</div><div class="muted small">Güncel program, bantlar, son kayıtlar ve ağrı promptu</div></div>
+      <span style="font-size:20px">›</span></div>
+    <hr class="d">
     <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="stoday"><div style="font-size:22px">↺</div>
       <div style="flex:1"><div style="font-weight:500">Bugünü sıfırla</div><div class="muted small">Sadece bugünkü set kayıtları ve işaretler silinir</div></div></div>
     <hr class="d">
@@ -46,6 +51,7 @@ export function openSettings(){
   overlay.querySelector('#sdate').onchange=ev=>{if(ev.target.value){setStart(new Date(ev.target.value+'T00:00:00'));closeOverlay();}};
   overlay.querySelector('#sint').onchange=ev=>setTestInterval(+ev.target.value);
   overlay.querySelector('#stheme').onclick=()=>openThemeSheet();
+  overlay.querySelector('#spt').onclick=()=>openPtPrompt();
   overlay.querySelector('#scloud').onclick=()=>openCloud();
   overlay.querySelector('#scfg').onclick=()=>openConfig();
   overlay.querySelector('#sreset').onclick=()=>{
@@ -123,4 +129,23 @@ export function openThemeSheet(){
   overlay.querySelector('#thback').onclick=()=>openSettings();
   overlay.querySelectorAll('#thmodes [data-th]').forEach(b=>b.onclick=()=>{setTheme(b.dataset.th);openThemeSheet();});
   overlay.querySelectorAll('#thpals [data-pal]').forEach(c=>c.onclick=()=>{setPalette(c.dataset.pal);openThemeSheet();});
+}
+export function openPtPrompt(days=14){
+  const txt=buildPtPrompt({days});
+  const dBtns=[7,14,30].map(d=>`<button type="button" class="chip ${days===d?'sel':''}" data-ptd="${d}">Son ${d} gün</button>`).join('');
+  openSheet(`<div style="display:flex;align-items:center;gap:8px"><div class="title-lg" style="flex:1">🤖 PT için program özeti</div><button class="text" data-close>Kapat</button></div>
+    <div class="muted small" style="margin:6px 0 10px">Canlı haftalık programın, seçili bant kg'lerin, son set kayıtların, ağrı ve toparlanma durumun tek metinde toplandı. Başka bir PT ajanına yapıştırabilirsin.</div>
+    <div class="chipwrap" id="ptdays" style="margin-bottom:10px">${dBtns}</div>
+    <textarea id="pttxt" readonly rows="12" style="font-size:12px;line-height:1.45;font-family:ui-monospace,Consolas,monospace"></textarea>
+    <div style="height:10px"></div>
+    <button class="fill block" id="ptcopy">📋 Panoya kopyala</button>`);
+  const ta=overlay.querySelector('#pttxt');if(ta)ta.value=txt;
+  overlay.querySelectorAll('#ptdays [data-ptd]').forEach(b=>b.onclick=()=>openPtPrompt(+b.dataset.ptd));
+  const cp=overlay.querySelector('#ptcopy');
+  if(cp)cp.onclick=async()=>{
+    let ok=false;
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt);ok=true;}}catch(e){}
+    if(!ok&&ta){try{ta.focus();ta.select();ok=!!(document.execCommand&&document.execCommand('copy'));}catch(e){}}
+    showToast(ok?'PT özeti panoya kopyalandı':'Metni kutudan seçip kopyalayabilirsin');
+  };
 }

@@ -9,7 +9,7 @@ import {openDay,openMetric} from './sayfalar/ozet.js';
 import {openDayPicker,openOneoffPicker,openSessionEditor} from './sayfalar/program.js';
 import {openRehabEditor,openRehabLog} from './sayfalar/rehab.js';
 import {openInterval,openMax} from './sayfalar/rekor.js';
-import {openSettings} from './ui/ayarlar.js';
+import {openSettings,openPtPrompt} from './ui/ayarlar.js';
 import {U} from './ui/durum-ui.js';
 import {openEditor} from './ui/editor.js';
 import {closeOverlay,openDialog,overlay,showToast} from './ui/overlay.js';
@@ -24,6 +24,7 @@ document.body.addEventListener('click',ev=>{
   const act=el.dataset.act,id=el.dataset.id;window._sc=document.getElementById('content').scrollTop;
   switch(act){
     case 'settings':openSettings();break;
+    case 'ptprompt':openPtPrompt();break;
     case 'resettoday':openDialog(`<div class="title-md">Bugünkü veriler sıfırlansın mı?</div><div class="muted small" style="margin-top:8px">Bugün kaydettiğin setler ve işaretler silinir. Program, geçmiş, rekorlar ve ölçümler etkilenmez.</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:18px"><button class="text" data-close>Vazgeç</button><button class="fill" id="tdo2">Bugünü sıfırla</button></div>`);overlay.querySelector('#tdo2').onclick=()=>{resetToday();closeOverlay();};break;
     case 'sig':toggleSignal(dayKey(dOnly(new Date())),el.dataset.area);break;
     case 'addset':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));const r=t.rpe??e.rpe;addLog(id,t.v,r,t.band);showToast(`${e.name}${t.band?` (${fmt(t.band)} kg)`:''}: ${fmt(t.v)} ${e.unit} kaydedildi`,()=>undoLast(id));break;}

@@ -118,6 +118,7 @@ export function libWeekly(){
   h+=`<details class="ex"><summary><div style="font-weight:600">Program önerileri</div>
       <div class="muted tiny">Sistem toparlanması, kalıp dengesi ve kas dağılımı uyarıları</div></summary>
     <div class="body" style="padding-top:4px">${programAdvice()}</div></details>`;
+  h+=`<div style="margin-top:10px"><button class="tonal block" data-act="ptprompt">🤖 PT için güncel program özeti kopyala</button></div>`;
   return h;
 }
 export function openSessionEditor(d){
