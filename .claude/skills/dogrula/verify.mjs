@@ -81,9 +81,10 @@ if (argIdx > 0) {
   const { PAGES, TABS, render } = await imp('ui/render.js');
   const { U } = await imp('ui/durum-ui.js');
   const { PALETTES, palettePref, setPalette, setTheme, themePref } = await imp('ui/tema.js');
-  const { openConfig, openThemeSheet } = await imp('ui/ayarlar.js');
+  const { openConfig, openPtPrompt, openThemeSheet } = await imp('ui/ayarlar.js');
   const { openEditor } = await imp('ui/editor.js');
   const { overlay, closeOverlay } = await imp('ui/overlay.js');
+  const { buildPtPrompt } = await imp('mantik/analiz.js');
 
   const MODES = { 1: ['balMode', [0, 1]], 2: ['progMode', [0, 1, 2]], 4: ['libMode', [0, 1, 2]], 5: ['rehabMode', [0, 1]] }; // sekme → alt segment
   for (let t = 0; t < PAGES.length; t++) {
@@ -131,6 +132,9 @@ if (argIdx > 0) {
     openThemeSheet(); if (!overlay.innerHTML.includes('Tema ve görünüm')) throw new Error('tema sheet açılmadı');
     openConfig(); if (!overlay.innerHTML.includes('Direnç bandı ayarları')) throw new Error('kurallar sheet band config içermiyor');
     openEditor('pallof'); if (!overlay.innerHTML.includes('Direnç bandı')) throw new Error('editör band bölümü içermiyor');
+    const pt = buildPtPrompt({ days: 14 });
+    if (!pt.includes('Güncel Haftalık Program') || /undefined|NaN/.test(pt)) throw new Error('buildPtPrompt geçersiz çıktı');
+    openPtPrompt(); if (!overlay.innerHTML.includes('PT için program özeti')) throw new Error('PT özeti sheet açılmadı');
     closeOverlay();
   });
   check('sysRecovery sonlu ve ≥0, eşik >0 (tüm sistemler)', () => {
