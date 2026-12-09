@@ -1,6 +1,7 @@
 // Durumu değiştiren eylemler. Hepsi sonunda changed() çağırır (kaydet + çiz).
-import {S,changed,defOf,defaultActive} from './durum.js';
+import {S,changed,defOf,defaultActive,normalizeDef} from './durum.js';
 import {E} from './katalog.js';
+import {buildAppliedSnapshot,snapshotProgram} from './mantik/program-paket.js';
 import {mergeCfg} from './sabitler.js';
 import {dOnly,dayKey,dt,sameDay} from './yardimcilar.js';
 
@@ -11,7 +12,7 @@ export function setExerciseBand(id,kg){const e=S.ex(id);if(!e)return;const b=kg>
   else{const ov=S.overrides[id]||(S.overrides[id]=defOf(e));ov.band=b;}
   S.reindex();changed();}
 export function undoLast(id){for(let i=S.logs.length-1;i>=0;i--){if(S.logs[i].e===id){S.logs.splice(i,1);break;}}changed();}
-export function toggleActive(id){S.active.has(id)?S.active.delete(id):S.active.add(id);changed();}
+export function toggleActive(id){const e=S.ex(id),was=S.active.has(id);was?S.active.delete(id):S.active.add(id);if(e)logSched(id,was?e.days:[],was?[]:e.days);changed();}
 export function removeCustom(id){S.custom=S.custom.filter(e=>e.id!==id);S.active.delete(id);delete S.overrides[id];S.schedLog=S.schedLog.filter(z=>z.e!==id);S.reindex();changed();}
 export function addDay(id,d){const e=S.ex(id);if(!e)return;const def=defOf(e);if(!def.days.includes(d)){def.days=[...def.days,d].sort((a,b)=>a-b);}S.active.add(id);saveExercise(id,def);}
 export function removeDay(id,d){const e=S.ex(id);if(!e)return;const def=defOf(e);def.days=def.days.filter(x=>x!==d);saveExercise(id,def);}
@@ -20,7 +21,7 @@ export function addMetric(k,v){S.metrics.push({k,v,t:Date.now()});changed();}
 export function setStart(d){S.start=dOnly(d);changed();}
 export function setTestInterval(n){S.testInterval=n;changed();}
 export function resetToday(){const t=dOnly(new Date());S.logs=S.logs.filter(l=>!sameDay(dt(l),t));delete S.signals[dayKey(t)];changed();}
-export function resetAll(){S.logs=[];S.metrics=[];S.signals={};S.custom=[];S.overrides={};S.maxes=[];S.testInterval=28;S.schedLog=[];S.oneoff=[];S.pain={};S.painLog=[];S.painAction=[];S.cfg=mergeCfg();S.sessionNames={};S.rehab={exercises:[],active:new Set(),logs:[]};S.reindex();S.active=new Set(defaultActive());S.start=dOnly(new Date());changed();}
+export function resetAll(){S.logs=[];S.metrics=[];S.signals={};S.custom=[];S.overrides={};S.maxes=[];S.testInterval=28;S.schedLog=[];S.oneoff=[];S.pain={};S.painLog=[];S.painAction=[];S.cfg=mergeCfg();S.sessionNames={};S.loadouts=[];S.programLog=[];S.rehab={exercises:[],active:new Set(),logs:[]};S.reindex();S.active=new Set(defaultActive());S.start=dOnly(new Date());changed();}
 export function setSessionName(d,name){name=(name||'').trim();if(name)S.sessionNames[d]=name;else delete S.sessionNames[d];changed();}
 export function resetCfg(){S.cfg=mergeCfg();changed();}
 /* ── egzersiz düzenleme ── */
@@ -28,13 +29,50 @@ export function logSched(id,oldD,newD){const now=Date.now(),o=new Set(oldD),n=ne
   for(const d of n)if(!o.has(d))S.schedLog.push({e:id,d,op:'add',t:now});
   for(const d of o)if(!n.has(d))S.schedLog.push({e:id,d,op:'remove',t:now});}
 export function saveExercise(id,def){
-  const prevDays=id&&S.ex(id)?[...S.ex(id).days]:[];
+  const nd=normalizeDef(def);
+  const wasActive=id?S.active.has(id):true;
+  const prevDays=id&&wasActive&&S.ex(id)?[...S.ex(id).days]:[];
   let sid=id;
-  if(id&&S.ex(id)&&S.ex(id).custom){const c=S.custom.find(x=>x.id===id);Object.assign(c,{name:def.name,pattern:def.pattern,unit:def.unit,days:def.days,rpe:def.rpe,impact:def.impact,halfRec:def.halfRec,step:def.step,muscles:def.muscles,systems:def.systems,targets:def.targets,note:def.note,tempo:def.tempo||'',recovery:def.recovery||'',bandMode:def.bandMode||'',band:def.band??null,bandCfg:def.bandCfg||{}});}
-  else if(id){S.overrides[id]=def;}
-  else{sid='c_'+Date.now();S.custom.push(E(sid,def.name,{pattern:def.pattern,unit:def.unit,grp:'Özel',custom:true,muscles:def.muscles,systems:def.systems,days:def.days,targets:def.targets,rpe:def.rpe,step:def.step,impact:def.impact,halfRec:def.halfRec,note:def.note,tempo:def.tempo||'',recovery:def.recovery||'',bandMode:def.bandMode||'',band:def.band??null,bandCfg:def.bandCfg||{}}));S.active.add(sid);}
-  logSched(sid,prevDays,def.days);
+  if(id&&S.ex(id)&&S.ex(id).custom){const c=S.custom.find(x=>x.id===id);Object.assign(c,nd);}
+  else if(id){S.overrides[id]=nd;}
+  else{sid='c_'+Date.now();S.custom.push(E(sid,nd.name,Object.assign({},nd,{grp:'Özel',custom:true})));S.active.add(sid);}
+  logSched(sid,prevDays,S.active.has(sid)?nd.days:[]);
   S.reindex();changed();
+}
+/* ── loadout ve toplu program güncelleme ── */
+export function saveLoadout(name,note=''){
+  const clean=(name||'').trim()||'Program '+new Date().toLocaleDateString('tr-TR');
+  const lo={id:'lo_'+Date.now(),name:clean,savedAt:Date.now(),note:(note||'').trim(),snapshot:snapshotProgram()};
+  S.loadouts.unshift(lo);
+  changed();
+  return lo;
+}
+export function deleteLoadout(id){S.loadouts=S.loadouts.filter(l=>l.id!==id);changed();}
+export function renameLoadout(id,name){const l=S.loadouts.find(x=>x.id===id);if(l&&(name||'').trim()){l.name=name.trim();changed();}}
+export function applyProgramDiff(diff,selection,{backupName,loadoutId,loadoutName,resetStart}={}){
+  const cur=snapshotProgram();
+  if(backupName&&backupName.trim()){
+    S.loadouts.unshift({id:'lo_'+Date.now()+'_bak',name:backupName.trim(),savedAt:Date.now(),note:'Otomatik yedek',snapshot:cur});
+  }
+  const res=buildAppliedSnapshot(cur,diff,selection);
+  if(!res.changes.length&&!resetStart)return res;
+  const sp=res.snapshot;
+  S.active=new Set(sp.active);
+  S.overrides=sp.overrides;
+  S.custom=(sp.custom||[]).map(j=>E(j.id,j.def.name,Object.assign(normalizeDef(j.def),{grp:'Özel',custom:true})));
+  S.sessionNames=sp.sessionNames||{};
+  for(const u of res.schedUpdates)logSched(u.id,u.oldDays,u.newDays);
+  if(resetStart)S.start=dOnly(new Date());
+  S.programLog.push({
+    t:Date.now(),
+    type:loadoutId?'loadout':'import',
+    title:loadoutName||(diff.meta&&diff.meta.name)||'Program güncellemesi',
+    loadoutId:loadoutId||null,
+    counts:res.counts,
+    changes:res.changes
+  });
+  S.reindex();changed();
+  return res;
 }
 export function resetExercise(id){delete S.overrides[id];S.schedLog=S.schedLog.filter(z=>z.e!==id);S.reindex();changed();}
 export function addMax(id,v,t,b){const row={e:id,v,t:t??Date.now()};if(b!=null&&b>0)row.b=+b;S.maxes.push(row);changed();}

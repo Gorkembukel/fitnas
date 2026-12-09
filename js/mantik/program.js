@@ -66,15 +66,18 @@ export function streak(){let d=dOnly(new Date());const days=new Set(S.logs.map(l
 /* ── takvim / plan (tarihe duyarlı) ── */
 export function scheduledAt(e,wd,X){
   const evs=S.schedLog.filter(z=>z.e===e.id&&z.d===wd).sort((a,b)=>a.t-b.t);
-  if(!evs.length)return e.days.includes(wd);
-  const Xend=dOnly(X).getTime()+86400000-1;let last=null;
-  for(const z of evs){if(z.t<=Xend)last=z;else break;}
-  if(last)return last.op==='add';
-  return evs[0].op==='remove';
+  if(evs.length){
+    const Xend=dOnly(X).getTime()+86400000-1;let last=null;
+    for(const z of evs){if(z.t<=Xend)last=z;else break;}
+    if(last)return last.op==='add';
+    return evs[0].op==='remove';
+  }
+  return S.active.has(e.id)&&e.days.includes(wd);
 }
 export function phaseOf(X){if(dOnly(X)<S.start)return null;return (weekNo(X)-1)%4;}
 export function plannedOn(X){if(dOnly(X)<S.start)return [];const wd=weekday(X);
-  return S.all().filter(e=>S.active.has(e.id)&&scheduledAt(e,wd,X)&&target(e,X)!==null);}
+  return S.all().filter(e=>scheduledAt(e,wd,X)&&target(e,X)!==null);}
+export function programLogsOn(X){return S.programLog.filter(z=>sameDay(new Date(z.t),X));}
 export function plannedSets(X){let s=0;for(const e of plannedOn(X)){const t=target(e,X);s+=t?t.sets:0;}return s;}
 export function doneSetsOn(X){return S.logs.filter(l=>sameDay(dt(l),X)).length;}
 export function doneMap(X){const m={};for(const l of S.logs)if(sameDay(dt(l),X))m[l.e]=(m[l.e]||0)+1;return m;}
