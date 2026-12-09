@@ -76,5 +76,5 @@ export function migrateV1(d){
   S.active=new Set(d.active&&d.active.length?d.active:defaultActive());
 }
 export function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(serialize()));}catch(e){}}
-export function save(){if(!Cloud.applying)S._updatedAt=Date.now();saveLocal();if(!Cloud.applying)cloudPush();}
-export function changed(){save();render();}
+export function save(immediate){if(!Cloud.applying)S._updatedAt=Date.now();saveLocal();if(!Cloud.applying)cloudPush(immediate);}
+export function changed(immediate){save(immediate);render();}

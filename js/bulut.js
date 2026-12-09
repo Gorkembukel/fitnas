@@ -3,6 +3,7 @@ import {S,applyState,saveLocal,serialize} from './durum.js';
 import {EMBEDDED_FB_CONFIG,HAS_EMBEDDED} from './firebase-ayar.js';
 import {openCloud} from './ui/bulut-ekrani.js';
 import {U} from './ui/durum-ui.js';
+import {openNotes} from './ui/notlar.js';
 import {overlay} from './ui/overlay.js';
 import {render} from './ui/render.js';
 
@@ -41,7 +42,7 @@ export function cloudSubscribe(){
     const d=snap.data();
     if(d&&typeof d.updatedAt==='number'&&d.updatedAt>(S._updatedAt||0)){
       Cloud.applying=true;
-      try{applyState(d);saveLocal();render();}catch(e){}
+      try{applyState(d);saveLocal();render();if(overlay.classList.contains('show')&&overlay.querySelector('#notelist'))openNotes();}catch(e){}
       Cloud.applying=false;
     }
     Cloud.status='synced';Cloud.lastSync=Date.now();renderIfSettings();
@@ -49,10 +50,17 @@ export function cloudSubscribe(){
 }
 export function cloudPush(immediate){
   if(!Cloud.user||!Cloud.db||Cloud.applying)return;
-  clearTimeout(Cloud.pushT);
+  clearTimeout(Cloud.pushT);Cloud.pushT=null;
   const doPush=()=>{try{Cloud.db.collection('users').doc(Cloud.user.uid).set(serialize())
-    .then(()=>{Cloud.lastSync=Date.now();}).catch(e=>{Cloud.status='error';Cloud.err=e.message;renderIfSettings();});}catch(e){}};
+    .then(()=>{Cloud.lastSync=Date.now();Cloud.status='synced';Cloud.err='';renderIfSettings();}).catch(e=>{Cloud.status='error';Cloud.err=e.message;renderIfSettings();});}catch(e){}};
   if(immediate)doPush();else Cloud.pushT=setTimeout(doPush,900);
+}
+export function cloudSyncNow(){if(!Cloud.user||!Cloud.db)return;Cloud.err='';S._updatedAt=Date.now();saveLocal();cloudPush(true);renderIfSettings();}
+if(typeof window!=='undefined'&&window.addEventListener){
+  window.addEventListener('pagehide',()=>{if(Cloud.pushT)cloudPush(true);});
+}
+if(typeof document!=='undefined'&&document.addEventListener){
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&Cloud.pushT)cloudPush(true);});
 }
 export function cloudConfigure(txt){const cfg=parseCfg(txt);
   if(!cfg||!cfg.apiKey||!cfg.projectId){Cloud.err='Config okunamadı. apiKey ve projectId içeren nesneyi yapıştır.';return false;}

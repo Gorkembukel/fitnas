@@ -44,10 +44,10 @@ export function addOneoff(id,key){if(!S.oneoff.some(o=>o.e===id&&o.d===key))S.on
 export function removeOneoff(id,key){S.oneoff=S.oneoff.filter(o=>!(o.e===id&&o.d===key));changed();}
 export function setCfg(path,val){const p=path.split('.');let o=S.cfg;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=val;changed();}
 /* ── spor notları ── */
-export function addNote(text){text=(text||'').trim();if(!text)return;S.notes.unshift({id:'n_'+Date.now(),text,done:false,t:Date.now()});changed();}
-export function toggleNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;n.done=!n.done;changed();}
-export function removeNote(id){S.notes=S.notes.filter(x=>x.id!==id);changed();}
-export function clearDoneNotes(){S.notes=S.notes.filter(x=>!x.done);changed();}
+export function addNote(text){text=(text||'').trim();if(!text)return;S.notes.unshift({id:'n_'+Date.now(),text,done:false,t:Date.now()});changed(true);}
+export function toggleNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;n.done=!n.done;changed(true);}
+export function removeNote(id){S.notes=S.notes.filter(x=>x.id!==id);changed(true);}
+export function clearDoneNotes(){S.notes=S.notes.filter(x=>!x.done);changed(true);}
 /* ── rehabilitasyon: ana sistemden tamamen izole, S.logs/S.custom/S.active'e hiç dokunmaz ── */
 export function saveRehabExercise(id,def){
   if(id){const e=S.rehab.exercises.find(x=>x.id===id);if(e)Object.assign(e,{name:def.name,unit:def.unit,days:def.days,targets:def.targets,step:def.step,rpe:def.rpe,tempo:def.tempo||'',note:def.note||'',muscles:def.muscles||{},systems:def.systems||{}});}
