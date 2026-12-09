@@ -21,10 +21,10 @@ export function renderProgress(){
   return h;
 }
 export function renderAdherenceMatrix(){
-  const WEEKS=16,today=dOnly(new Date());
+  const WEEKS=U.hmWeeks===26?26:16,today=dOnly(new Date());
   const curMon=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(weekday(today)-1));
   const startMon=new Date(curMon.getFullYear(),curMon.getMonth(),curMon.getDate()-(WEEKS-1)*7);
-  let months='',cells='',totPlan=0,totDone=0,prevMo=-1;
+  let months='',cells='',totPlan=0,totDone=0,prevMo=-1,hasPrev=false;
   for(let w=0;w<WEEKS;w++){
     const mon=new Date(startMon.getFullYear(),startMon.getMonth(),startMon.getDate()+w*7);
     const mo=mon.getMonth();
@@ -36,33 +36,39 @@ export function renderAdherenceMatrix(){
       if(d>today){cells+=`<div class="hm-c fut"></div>`;continue;}
       const pre=d<S.start,p=plannedSets(d),done=doneSetsOn(d),isT=sameDay(d,today);
       if(!pre){totPlan+=p;totDone+=Math.min(p,done);}
-      let cls='hm-c';
-      if(pre)cls+=' pre';
+      let cls='hm-c',title=`${d.getDate()} ${kMonths[d.getMonth()]}: ${done}/${p} set`;
+      if(pre){
+        if(done>0){hasPrev=true;cls+=done>=6?' p3':done>=3?' p2':' p1';title=`${d.getDate()} ${kMonths[d.getMonth()]} (önceki dönem): ${done} set`;}
+        else cls+=' pre';
+      }
       else if(p===0&&done>0)cls+=' extra';
       else if(p>0&&done===0)cls+=' miss';
       else if(p>0){const ratio=done/p;cls+=ratio>=1?' l3':ratio>=0.5?' l2':' l1';}
       if(isT)cls+=' today';
-      const title=`${d.getDate()} ${kMonths[d.getMonth()]}: ${done}/${p} set`;
       cells+=`<div class="${cls}" data-act="dayopen" data-date="${dayKey(d)}" title="${esc(title)}"></div>`;
     }
   }
-  const adh=totPlan?Math.round(totDone*100/totPlan):0;
+  const adh=totPlan?Math.round(totDone*100/totPlan):0,wCls=WEEKS===26?' w26':'';
+  const prevLgd=hasPrev?`<div class="hm-lgd" style="margin-top:5px"><span class="scale">Önceki dönem: <i class="hm-c p1" style="cursor:default"></i><i class="hm-c p2" style="cursor:default"></i><i class="hm-c p3" style="cursor:default"></i></span><span class="muted">az → çok set</span></div>`:'';
   return `<div class="card tight">
     <div class="hm-head">
       <div style="font-weight:700;font-size:14.5px">Uyum matrisi</div>
-      <div class="muted tiny tnum">Son ${WEEKS} hafta · ${totPlan?'%'+adh+' uyum':'plan yok'}</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="muted tiny tnum">${totPlan?'%'+adh+' uyum':'plan yok'}</span>
+        <button type="button" class="hm-tog" data-act="hmweeks">${WEEKS} hafta</button>
+      </div>
     </div>
     <div class="hm-body">
       <div class="hm-days"><span>Pzt</span><span></span><span>Çar</span><span></span><span>Cum</span><span></span><span>Paz</span></div>
       <div class="hm-main">
-        <div class="hm-months">${months}</div>
-        <div class="hm-grid">${cells}</div>
+        <div class="hm-months${wCls}" style="grid-template-columns:repeat(${WEEKS},1fr)">${months}</div>
+        <div class="hm-grid${wCls}" style="grid-template-columns:repeat(${WEEKS},1fr)">${cells}</div>
       </div>
     </div>
     <div class="hm-lgd">
       <span class="scale"><i class="hm-c" style="cursor:default"></i> Dinlenme <i class="hm-c miss" style="cursor:default;margin-left:6px"></i> Kaçırıldı <i class="hm-c extra" style="cursor:default;margin-left:6px"></i> Ekstra</span>
       <span class="scale">Az <i class="hm-c l1" style="cursor:default"></i><i class="hm-c l2" style="cursor:default"></i><i class="hm-c l3" style="cursor:default"></i> Tam</span>
-    </div>
+    </div>${prevLgd}
   </div>`;
 }
 export function renderPanel(){
@@ -153,7 +159,7 @@ export function openDay(key){
     rows+=`<div class="row"><div style="flex:1">${esc(e.name)} ${pl} <span class="muted tiny">${got}/${t.sets}×${fmt(t.v)} ${esc(e.unit)}</span></div><div style="color:${ok?'var(--green)':got>0?'var(--orange)':'var(--onvar)'};font-weight:700">${ok?'✓':got>0?'◑':'○'}</div></div>`;}
   for(const e of offs){const t=oneoffTarget(e,date),got=dmap[e.id]||0,ok=got>=t.sets;
     rows+=`<div class="row"><div style="flex:1">${esc(e.name)} <span class="badge" style="background:color-mix(in srgb,#8e6cf0 20%,transparent);color:#8e6cf0">ekstra</span> <span class="muted tiny">${got}/${t.sets}×${fmt(t.v)} ${esc(e.unit)}</span></div><div style="color:${ok?'var(--green)':got>0?'var(--orange)':'var(--onvar)'};font-weight:700">${ok?'✓':got>0?'◑':'○'}</div></div>`;}
-  for(const id of doneExtra){const e=S.ex(id);if(!e)continue;rows+=`<div class="row"><div style="flex:1">${esc(e.name)} <span class="muted tiny">${dmap[id]} set · plan dışı</span></div><div style="color:var(--primary)">＋</div></div>`;}
+  for(const id of doneExtra){const e=S.ex(id);if(!e)continue;rows+=`<div class="row"><div style="flex:1">${esc(e.name)} <span class="muted tiny">${dmap[id]} set · ${ph===null?'önceki dönem':'plan dışı'}</span></div><div style="color:${ph===null?'var(--onvar)':'var(--primary)'}">＋</div></div>`;}
   let chTxt='';
   const adds=ch.filter(c=>c.op==='add'),rems=ch.filter(c=>c.op==='remove');
   const nm=id=>S.ex(id)?S.ex(id).name:'—';
@@ -165,7 +171,7 @@ export function openDay(key){
   if(painState.length)chTxt+=noteBox('O günkü ağrı durumu — '+painState.join(' · '),{color:PAIN_AMBER,icon:'🩹'});
   openSheet(`<div class="dsheet"><div style="display:flex;align-items:center;gap:8px">
      <div class="title-lg" style="flex:1">${date.getDate()} ${kMonths[date.getMonth()]}, ${kDayNames[wd-1]}</div>
-     ${ph!==null?`<span class="dpill" style="background:color-mix(in srgb,${PHASE[ph].c} 20%,transparent);color:${PHASE[ph].c}">${PHASE[ph].t}</span>`:'<span class="dpill" style="background:var(--surfhi);color:var(--onvar)">program öncesi</span>'}</div>
+     ${ph!==null?`<span class="dpill" style="background:color-mix(in srgb,${PHASE[ph].c} 20%,transparent);color:${PHASE[ph].c}">${PHASE[ph].t}</span>`:`<span class="dpill" style="background:var(--surfhi);color:var(--onvar)">${dayLogs.length?'önceki dönem':'program öncesi'}</span>`}</div>
      <div class="muted small" style="margin-top:4px">${esc(sessionLabel(wd))}${avg?' · ort. RPE '+avg:''}</div>
      <div style="height:10px"></div>${chTxt}
      ${rows||'<div class="muted small">Bu gün için planlı egzersiz yok.</div>'}</div>`);

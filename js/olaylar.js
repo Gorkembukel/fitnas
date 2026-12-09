@@ -46,6 +46,7 @@ document.body.addEventListener('click',ev=>{
     case 'log':{const e=S.ex(id),t=target(e,dOnly(new Date()))||oneoffTarget(e,dOnly(new Date()));openLog(e,t.v);break;}
     case 'metric':openMetric();break;
     case 'progmode':U.progMode=+el.dataset.v;render();break;
+    case 'hmweeks':U.hmWeeks=U.hmWeeks===26?16:26;render();break;
     case 'panelprev':U.panelMonth=addMonths(U.panelMonth||monthStart(new Date()),-1);render();break;
     case 'panelnext':U.panelMonth=addMonths(U.panelMonth||monthStart(new Date()),1);render();break;
     case 'calprev':U.calMonth=addMonths(U.calMonth||monthStart(new Date()),-1);render();break;
