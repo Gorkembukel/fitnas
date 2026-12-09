@@ -37,7 +37,7 @@ export function customFromJ(j){const d=j.def;return E(j.id,d.name,{pattern:d.pat
 export function serialize(){return {start:S.start.toISOString(),active:[...S.active],logs:S.logs,metrics:S.metrics,
   signals:S.signals,overrides:S.overrides,maxes:S.maxes,testInterval:S.testInterval,schedLog:S.schedLog,oneoff:S.oneoff,pain:S.pain,painLog:S.painLog,painAction:S.painAction,notes:S.notes,cfg:S.cfg,sessionNames:S.sessionNames,custom:S.custom.map(customToJ),
   rehab:{exercises:S.rehab.exercises.map(customToJ),active:[...S.rehab.active],logs:S.rehab.logs},
-  updatedAt:S._updatedAt||Date.now()};}
+  updatedAt:S._updatedAt!=null?S._updatedAt:Date.now()};}
 export function migrateTendon(){
   const tmap={squat:'tendonDiz',wallsit:'tendonDiz',wallpush:'tendonItme',chin:'tendonKol',pullNeg:'tendonKol',hang:'tendonKol',rdl1:'tendonKalca',sideplank:'tendonItme',wallhard:'tendonItme',bulgar:'tendonDiz',cossack:'tendonDiz',run:'tendonAsil',rope:'tendonAsil',nordic:'tendonKalca',pogo:'tendonAsil',archer:'tendonItme',clap:'tendonItme',carry:'tendonKol',pullup:'tendonKol'};
   const kmap={push:'kasItme',squat:'kasBacak',wallsit:'kasBacak',wallpush:'kasItme',chin:'kasCekme',pullNeg:'kasCekme',row1:'kasCekme',rdl1:'kasBacak',bridge1:'kasBacak',deadbug:'kasGovde',sideplank:'kasGovde',wallhard:'kasItme',bulgar:'kasBacak',cossack:'kasBacak',nordic:'kasBacak',archer:'kasItme',clap:'kasItme',carry:'kasCekme',pullup:'kasCekme',pallof:'kasGovde',shadow:'kasGovde',sprint:'kasBacak'};
@@ -55,13 +55,13 @@ export function applyState(d){
   S.logs=d.logs||[];S.metrics=d.metrics||[];S.signals=d.signals||{};
   S.maxes=d.maxes||[];S.testInterval=d.testInterval||28;S.schedLog=d.schedLog||[];S.oneoff=d.oneoff||[];S.pain=d.pain||{};S.painLog=d.painLog||[];S.painAction=d.painAction||[];S.notes=d.notes||[];S.cfg=mergeCfg(d.cfg);S.sessionNames=d.sessionNames||{};
   const r=d.rehab||{};S.rehab={exercises:(r.exercises||[]).map(customFromJ),active:new Set(r.active||[]),logs:r.logs||[]};
-  S._updatedAt=d.updatedAt||Date.now();
+  S._updatedAt=d.updatedAt!=null?d.updatedAt:Date.now();
 }
 export function load(){
   let raw=null; try{raw=localStorage.getItem(KEY);}catch(e){}
   if(!raw){let v1=null;try{v1=localStorage.getItem('antrenman_takip_v1');}catch(e){}
     if(v1){try{migrateV1(JSON.parse(v1));save();return;}catch(e){}}
-    S.active=new Set(defaultActive());S.reindex();save();return;}
+    S.active=new Set(defaultActive());S.reindex();S._updatedAt=0;saveLocal();return;}
   try{applyState(JSON.parse(raw));}
   catch(e){S.active=new Set(defaultActive());S.reindex();}
 }

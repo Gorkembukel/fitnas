@@ -9,7 +9,7 @@ import {render} from './ui/render.js';
 
 /* ══════════════ BULUT SENKRON (Firebase) ══════════════ */
 export const CFGKEY='fb_config';
-export const Cloud={cfg:null,app:null,auth:null,db:null,user:null,unsub:null,applying:false,status:'off',err:'',pushT:null,lastSync:0};
+export const Cloud={cfg:null,app:null,auth:null,db:null,user:null,unsub:null,applying:false,ready:false,status:'off',err:'',pushT:null,lastSync:0};
 export function cloudByo(){try{const s=localStorage.getItem(CFGKEY);if(s)return JSON.parse(s);}catch(e){}return null;}
 export function cloudGetCfg(){const byo=cloudByo();if(byo)return byo;if(HAS_EMBEDDED)return EMBEDDED_FB_CONFIG;return null;}
 export function cloudUsingEmbedded(){return HAS_EMBEDDED&&!cloudByo();}
@@ -28,6 +28,7 @@ export function cloudInit(){
     Cloud.auth.onAuthStateChanged(u=>{
       Cloud.user=u;
       if(Cloud.unsub){Cloud.unsub();Cloud.unsub=null;}
+      Cloud.ready=false;
       if(u){Cloud.status='syncing';cloudSubscribe();}
       else{Cloud.status='signedout';}
       renderIfSettings();
@@ -38,6 +39,7 @@ export function cloudSubscribe(){
   if(!Cloud.user)return;
   const ref=Cloud.db.collection('users').doc(Cloud.user.uid);
   Cloud.unsub=ref.onSnapshot(snap=>{
+    Cloud.ready=true;
     if(!snap.exists){cloudPush(true);Cloud.status='synced';renderIfSettings();return;}
     const d=snap.data();
     if(d&&typeof d.updatedAt==='number'&&d.updatedAt>(S._updatedAt||0)){
@@ -49,13 +51,24 @@ export function cloudSubscribe(){
   },err=>{Cloud.status='error';Cloud.err=err.message;renderIfSettings();});
 }
 export function cloudPush(immediate){
-  if(!Cloud.user||!Cloud.db||Cloud.applying)return;
+  if(!Cloud.user||!Cloud.db||Cloud.applying||!Cloud.ready)return;
   clearTimeout(Cloud.pushT);Cloud.pushT=null;
   const doPush=()=>{try{Cloud.db.collection('users').doc(Cloud.user.uid).set(serialize())
     .then(()=>{Cloud.lastSync=Date.now();Cloud.status='synced';Cloud.err='';renderIfSettings();}).catch(e=>{Cloud.status='error';Cloud.err=e.message;renderIfSettings();});}catch(e){}};
   if(immediate)doPush();else Cloud.pushT=setTimeout(doPush,900);
 }
-export function cloudSyncNow(){if(!Cloud.user||!Cloud.db)return;Cloud.err='';S._updatedAt=Date.now();saveLocal();cloudPush(true);renderIfSettings();}
+export function cloudPullForce(cb){
+  if(!Cloud.user||!Cloud.db){if(cb)cb('Giriş yapılmadı');return;}
+  Cloud.db.collection('users').doc(Cloud.user.uid).get().then(snap=>{
+    if(!snap.exists){if(cb)cb('Bulutta kayıtlı veri bulunamadı');return;}
+    const d=snap.data();
+    Cloud.applying=true;
+    try{applyState(d);saveLocal();render();}finally{Cloud.applying=false;}
+    Cloud.status='synced';Cloud.lastSync=Date.now();Cloud.err='';renderIfSettings();
+    if(cb)cb(null);
+  }).catch(e=>{Cloud.status='error';Cloud.err=e.message;renderIfSettings();if(cb)cb(e.message);});
+}
+export function cloudSyncNow(){if(!Cloud.user||!Cloud.db)return;Cloud.ready=true;Cloud.err='';S._updatedAt=Date.now();saveLocal();cloudPush(true);renderIfSettings();}
 if(typeof window!=='undefined'&&window.addEventListener){
   window.addEventListener('pagehide',()=>{if(Cloud.pushT)cloudPush(true);});
 }

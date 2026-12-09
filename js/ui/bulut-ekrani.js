@@ -1,9 +1,9 @@
 // Bulut senkron ekranı.
-import {Cloud,cloudAuth,cloudByo,cloudConfigure,cloudForget,cloudGetCfg,cloudLibReady,cloudSignOut,cloudSyncNow,cloudUsingEmbedded} from '../bulut.js';
+import {Cloud,cloudAuth,cloudByo,cloudConfigure,cloudForget,cloudGetCfg,cloudLibReady,cloudPullForce,cloudSignOut,cloudSyncNow,cloudUsingEmbedded} from '../bulut.js';
 import {HAS_EMBEDDED} from '../firebase-ayar.js';
 import {U} from './durum-ui.js';
 import {noteBox} from './html.js';
-import {openSheet,overlay} from './overlay.js';
+import {openSheet,overlay,showToast} from './overlay.js';
 import {dm,esc,pad} from '../yardimcilar.js';
 
 export function cloudStatusText(){
@@ -55,7 +55,8 @@ export function openCloud(){
         <div class="muted small">${esc(Cloud.user.email)}${Cloud.lastSync?' · son eşitleme '+dm(new Date(Cloud.lastSync))+' '+pad(new Date(Cloud.lastSync).getHours())+':'+pad(new Date(Cloud.lastSync).getMinutes()):''}</div></div></div></div>`
       +noteBox('Bu cihazdaki her değişiklik otomatik buluta yazılır; aynı hesapla girdiğin diğer cihazlar anında güncellenir. Çakışmada en son kaydeden kazanır.',{color:'var(--green)',icon:'ℹ️'})
       +(Cloud.err?`<div class="errmsg">${esc(Cloud.err)}</div>`:'')
-      +`<div style="display:flex;gap:8px;margin-top:6px"><button class="tonal" id="csyncnow" style="flex:1">🔄 Şimdi eşitle</button><button class="out" id="cout" style="flex:1">Çıkış yap</button></div>`
+      +`<div style="display:flex;gap:8px;margin-top:6px"><button class="tonal" id="cpull" style="flex:1">⬇️ Buluttan çek</button><button class="tonal" id="csyncnow" style="flex:1">🔄 Buluta yaz</button></div>`
+      +`<div style="margin-top:8px"><button class="out block" id="cout">Çıkış yap</button></div>`
       +cloudCfgFooter();
   }
   openSheet(`<div class="title-lg">☁️ Bulut senkron</div><div style="height:12px"></div>${body}`);
@@ -67,6 +68,7 @@ export function openCloud(){
   if(q('#cforget'))q('#cforget').onclick=()=>{if(confirm(HAS_EMBEDDED?'Bu cihazda ortak projeye dönülsün mü? Yerel verilerin silinmez.':'Firebase bağlantısı bu cihazdan kaldırılsın mı? Yerel verilerin silinmez.'))cloudForget();};
   if(q('#cin'))q('#cin').onclick=()=>{Cloud.err='';cloudAuth('in',q('#cem').value.trim(),q('#cpw').value,e=>{if(e){Cloud.err=e;showErr();}else openCloud();});};
   if(q('#cup'))q('#cup').onclick=()=>{Cloud.err='';cloudAuth('up',q('#cem').value.trim(),q('#cpw').value,e=>{if(e){Cloud.err=e;showErr();}else openCloud();});};
-  if(q('#csyncnow'))q('#csyncnow').onclick=()=>cloudSyncNow();
+  if(q('#cpull'))q('#cpull').onclick=()=>cloudPullForce(err=>showToast(err||'Buluttan veri çekildi'));
+  if(q('#csyncnow'))q('#csyncnow').onclick=()=>{cloudSyncNow();showToast('Buluta yazıldı');};
   if(q('#cout'))q('#cout').onclick=()=>{cloudSignOut();Cloud.err='';openCloud();};
 }

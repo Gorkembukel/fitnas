@@ -1,5 +1,5 @@
 // Ayarlar ve "Analiz ve kurallar" ekranı.
-import {S,changed} from '../durum.js';
+import {S,applyState,changed,serialize} from '../durum.js';
 import {resetAll,resetCfg,resetToday,setCfg,setStart,setTestInterval} from '../eylemler.js';
 import {buildPtPrompt} from '../mantik/analiz.js';
 import {weekNo} from '../mantik/program.js';
@@ -7,6 +7,7 @@ import {SINFO,S_ORDER,kDayShort,kIntervals} from '../sabitler.js';
 import {cloudStatusText,openCloud} from './bulut-ekrani.js';
 import {sec} from './html.js';
 import {closeOverlay,openDialog,openSheet,overlay,showToast} from './overlay.js';
+import {render} from './render.js';
 import {PALETTES,paletteLabel,palettePref,setPalette,setTheme,themeLabel,themePref} from './tema.js';
 import {dayKey,dm,esc,fmt} from '../yardimcilar.js';
 
@@ -43,6 +44,10 @@ export function openSettings(){
       <div style="flex:1"><div style="font-weight:500">PT için program özeti al</div><div class="muted small">Güncel program, bantlar, son kayıtlar ve ağrı promptu</div></div>
       <span style="font-size:20px">›</span></div>
     <hr class="d">
+    <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="sbackup"><div style="font-size:22px">💾</div>
+      <div style="flex:1"><div style="font-weight:500">Yedek al / geri yükle</div><div class="muted small">Tüm veriyi JSON olarak indir veya yedekten geri yükle</div></div>
+      <span style="font-size:20px">›</span></div>
+    <hr class="d">
     <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="stoday"><div style="font-size:22px">↺</div>
       <div style="flex:1"><div style="font-weight:500">Bugünü sıfırla</div><div class="muted small">Sadece bugünkü set kayıtları ve işaretler silinir</div></div></div>
     <hr class="d">
@@ -58,6 +63,7 @@ export function openSettings(){
   overlay.querySelector('#stheme').onclick=()=>openThemeSheet();
   overlay.querySelector('#snotesfab').onchange=ev=>setCfg('notesFab',ev.target.checked);
   overlay.querySelector('#spt').onclick=()=>openPtPrompt();
+  overlay.querySelector('#sbackup').onclick=()=>openBackupSheet();
   overlay.querySelector('#scloud').onclick=()=>openCloud();
   overlay.querySelector('#scfg').onclick=()=>openConfig();
   overlay.querySelector('#sreset').onclick=()=>{
@@ -153,5 +159,36 @@ export function openPtPrompt(days=14){
     try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(txt);ok=true;}}catch(e){}
     if(!ok&&ta){try{ta.focus();ta.select();ok=!!(document.execCommand&&document.execCommand('copy'));}catch(e){}}
     showToast(ok?'PT özeti panoya kopyalandı':'Metni kutudan seçip kopyalayabilirsin');
+  };
+}
+export function openBackupSheet(){
+  openSheet(`<div style="display:flex;align-items:center;gap:8px"><div class="title-lg" style="flex:1">💾 Yedek al / geri yükle</div><button class="text" id="bkback">‹ Ayarlar</button></div>
+    <div class="muted small" style="margin:6px 0 12px">Tüm programın, kayıtların, notların ve ayarların tek bir JSON dosyasında saklanır.</div>
+    <button class="fill block" id="bkdl">⬇️ Yedeği indir (JSON)</button>
+    <div style="height:14px"></div>
+    <label class="fld">Yedekten geri yükle (JSON yapıştır)</label>
+    <textarea id="bktxt" rows="6" placeholder='{"start":...,"logs":[...]}'></textarea>
+    <div class="errmsg" id="bkerr" style="display:none"></div>
+    <div style="height:8px"></div>
+    <button class="out block" id="bkload">♻️ JSON'dan geri yükle</button>`);
+  overlay.querySelector('#bkback').onclick=()=>openSettings();
+  overlay.querySelector('#bkdl').onclick=()=>{
+    const json=JSON.stringify(serialize(),null,2);
+    const blob=new Blob([json],{type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`antrenman-yedek-${dayKey(new Date())}.json`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    showToast('Yedek indirildi');
+  };
+  overlay.querySelector('#bkload').onclick=()=>{
+    const errEl=overlay.querySelector('#bkerr'),raw=(overlay.querySelector('#bktxt').value||'').trim();
+    try{
+      const d=JSON.parse(raw);
+      if(!d||typeof d!=='object'||!Array.isArray(d.logs))throw new Error('Geçersiz yedek biçimi');
+      applyState(d);S._updatedAt=Date.now();changed();render();closeOverlay();
+      showToast('Yedek geri yüklendi');
+    }catch(e){errEl.textContent=e.message||'JSON okunamadı';errEl.style.display='block';}
   };
 }
