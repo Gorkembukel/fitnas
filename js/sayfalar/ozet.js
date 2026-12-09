@@ -20,6 +20,51 @@ export function renderProgress(){
   h+=U.progMode===0?renderPanel():U.progMode===1?renderCalendar():renderExProgress();
   return h;
 }
+export function renderAdherenceMatrix(){
+  const WEEKS=16,today=dOnly(new Date());
+  const curMon=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(weekday(today)-1));
+  const startMon=new Date(curMon.getFullYear(),curMon.getMonth(),curMon.getDate()-(WEEKS-1)*7);
+  let months='',cells='',totPlan=0,totDone=0,prevMo=-1;
+  for(let w=0;w<WEEKS;w++){
+    const mon=new Date(startMon.getFullYear(),startMon.getMonth(),startMon.getDate()+w*7);
+    const mo=mon.getMonth();
+    const showMo=(w===0||mo!==prevMo);
+    months+=`<span>${showMo?kMonths[mo].slice(0,3):''}</span>`;
+    prevMo=mo;
+    for(let r=0;r<7;r++){
+      const d=new Date(startMon.getFullYear(),startMon.getMonth(),startMon.getDate()+w*7+r);
+      if(d>today){cells+=`<div class="hm-c fut"></div>`;continue;}
+      const pre=d<S.start,p=plannedSets(d),done=doneSetsOn(d),isT=sameDay(d,today);
+      if(!pre){totPlan+=p;totDone+=Math.min(p,done);}
+      let cls='hm-c';
+      if(pre)cls+=' pre';
+      else if(p===0&&done>0)cls+=' extra';
+      else if(p>0&&done===0)cls+=' miss';
+      else if(p>0){const ratio=done/p;cls+=ratio>=1?' l3':ratio>=0.5?' l2':' l1';}
+      if(isT)cls+=' today';
+      const title=`${d.getDate()} ${kMonths[d.getMonth()]}: ${done}/${p} set`;
+      cells+=`<div class="${cls}" data-act="dayopen" data-date="${dayKey(d)}" title="${esc(title)}"></div>`;
+    }
+  }
+  const adh=totPlan?Math.round(totDone*100/totPlan):0;
+  return `<div class="card tight">
+    <div class="hm-head">
+      <div style="font-weight:700;font-size:14.5px">Uyum matrisi</div>
+      <div class="muted tiny tnum">Son ${WEEKS} hafta · ${totPlan?'%'+adh+' uyum':'plan yok'}</div>
+    </div>
+    <div class="hm-body">
+      <div class="hm-days"><span>Pzt</span><span></span><span>Çar</span><span></span><span>Cum</span><span></span><span>Paz</span></div>
+      <div class="hm-main">
+        <div class="hm-months">${months}</div>
+        <div class="hm-grid">${cells}</div>
+      </div>
+    </div>
+    <div class="hm-lgd">
+      <span class="scale"><i class="hm-c" style="cursor:default"></i> Dinlenme <i class="hm-c miss" style="cursor:default;margin-left:6px"></i> Kaçırıldı <i class="hm-c extra" style="cursor:default;margin-left:6px"></i> Ekstra</span>
+      <span class="scale">Az <i class="hm-c l1" style="cursor:default"></i><i class="hm-c l2" style="cursor:default"></i><i class="hm-c l3" style="cursor:default"></i> Tam</span>
+    </div>
+  </div>`;
+}
 export function renderPanel(){
   if(!U.panelMonth)U.panelMonth=monthStart(new Date());
   const y=U.panelMonth.getFullYear(),mo=U.panelMonth.getMonth();
@@ -27,7 +72,8 @@ export function renderPanel(){
   const adh=A.plan?Math.round(A.done*100/A.plan):0,padh=P.plan?Math.round(P.done*100/P.plan):0;
   const sysCov=S_ORDER.filter(s=>A.sl[s]>0).length,musCov=M_ORDER.filter(m=>A.ml[m]>0).length;
   const delta=(a,b,suf='')=>{if(b===0&&a===0)return '';const d=a-b;const c=d>=0?'var(--green)':'var(--red)';return ` <span style="color:${c};font-size:11px">${d>=0?'▲':'▼'}${fmt(Math.abs(d))}${suf}</span>`;}
-  let h=`<div class="card tight"><div style="display:flex;align-items:center">
+  let h=renderAdherenceMatrix();
+  h+=`<div class="card tight"><div style="display:flex;align-items:center">
      <button class="iconbtn" data-act="panelprev">‹</button>
      <div style="flex:1;text-align:center;font-weight:600">${kMonths[mo]} ${y}</div>
      <button class="iconbtn" data-act="panelnext">›</button></div></div>`;
