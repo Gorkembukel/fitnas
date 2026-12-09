@@ -1,4 +1,5 @@
 // Sekmeler ve ana çizim.
+import {S} from '../durum.js';
 import {renderToday} from '../sayfalar/bugun.js';
 import {renderBalance} from '../sayfalar/denge.js';
 import {renderProgress} from '../sayfalar/ozet.js';
@@ -19,5 +20,6 @@ export function render(){
   document.getElementById('content').innerHTML=PAGES[U.tab]();
   let nv='';for(let i=0;i<NAV_COUNT;i++)nv+=`<button class="${i===U.tab?'on':''}" data-nav="${i}"><span class="ic">${NAVIC[i]}</span>${TABS[i]}</button>`;
   document.getElementById('nav').innerHTML=nv;
+  const fab=document.getElementById('notesfab');if(fab)fab.style.display=S.cfg.notesFab?'grid':'none';
   document.getElementById('content').scrollTop=window._sc||0;
 }

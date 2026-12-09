@@ -268,6 +268,16 @@ details.ex[open] > summary .chev{transform:rotate(180deg)}
 .hm-lgd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:10.5px;color:var(--onvar)}
 .hm-lgd .scale{display:inline-flex;align-items:center;gap:3px}
 .hm-lgd i{width:10px;height:10px;border-radius:2.5px;display:inline-block}
+.fab{position:absolute;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:9;width:48px;height:48px;border-radius:16px;border:1px solid color-mix(in srgb,var(--primary) 28%,var(--divider));background:var(--primcont);color:var(--onprimcont);font-size:20px;box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer;display:grid;place-items:center;transition:transform .12s,filter .15s}
+.fab:hover{filter:brightness(1.04)}
+.noterow{display:flex;align-items:flex-start;gap:10px;padding:10px 2px;border-bottom:1px solid var(--divider)}
+.noterow:last-child{border-bottom:none}
+.noterow.done .notetxt{text-decoration:line-through;opacity:.55}
+.notechk{width:22px;height:22px;flex:none;margin-top:1px;border-radius:7px;border:1.5px solid var(--outline);background:transparent;color:var(--onprimary);font-size:13px;font-weight:700;cursor:pointer;display:grid;place-items:center;padding:0;transition:background .15s,border-color .15s}
+.noterow.done .notechk{background:var(--green);border-color:var(--green)}
+.notetxt{font-size:14px;line-height:1.4;word-break:break-word}
+.notedel{border:none;background:transparent;color:var(--onvar);font-size:14px;width:28px;height:28px;border-radius:8px;cursor:pointer;display:grid;place-items:center;flex:none}
+.notedel:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 .dsheet .row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--divider)}
 .dpill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:8px;display:inline-block}
 .palcard{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--divider);border-radius:16px;background:var(--card);margin-bottom:8px;cursor:pointer;transition:border-color .15s,background .15s}

@@ -58,7 +58,8 @@ export const CFG_DEFAULT={
   rpe:{f8:1,f7:0.75,f6:0.5,f5:0.35,f0:0.2}, impactFactor:0.75, lookbackHours:96, overloadMult:1, setContrib:0.5,
   halfDays:[3,7], gtgRpe:5, spaceMinHours:24,
   painHalfLevel:2, painSkipLevel:3, painStrain:[0,12,24,48],
-  bands:{list:[5,10,15,25,35],refKg:15,repPctPer5Kg:15,rpePer5Kg:1,recPctPer5Kg:10}
+  bands:{list:[5,10,15,25,35],refKg:15,repPctPer5Kg:15,rpePer5Kg:1,recPctPer5Kg:10},
+  notesFab:true
 };
 export function mergeCfg(s){s=s||{};const db=CFG_DEFAULT.bands,sb=s.bands||{};
   const bl=Array.isArray(sb.list)?sb.list.map(x=>parseFloat(x)).filter(x=>!isNaN(x)&&x>0).sort((a,b)=>a-b):[];
@@ -69,6 +70,7 @@ export function mergeCfg(s){s=s||{};const db=CFG_DEFAULT.bands,sb=s.bands||{};
   rpe:Object.assign({},CFG_DEFAULT.rpe,s.rpe||{}), impactFactor:s.impactFactor??CFG_DEFAULT.impactFactor, lookbackHours:s.lookbackHours??CFG_DEFAULT.lookbackHours, overloadMult:s.overloadMult??CFG_DEFAULT.overloadMult, setContrib:s.setContrib??CFG_DEFAULT.setContrib,
   halfDays:Array.isArray(s.halfDays)?s.halfDays.slice():CFG_DEFAULT.halfDays.slice(), gtgRpe:s.gtgRpe??CFG_DEFAULT.gtgRpe, spaceMinHours:s.spaceMinHours??CFG_DEFAULT.spaceMinHours,
   painHalfLevel:s.painHalfLevel??CFG_DEFAULT.painHalfLevel, painSkipLevel:s.painSkipLevel??CFG_DEFAULT.painSkipLevel, painStrain:Array.isArray(s.painStrain)?s.painStrain.slice():CFG_DEFAULT.painStrain.slice(),
-  bands:{list:bl.length?bl:db.list.slice(),refKg:sb.refKg??db.refKg,repPctPer5Kg:sb.repPctPer5Kg??db.repPctPer5Kg,rpePer5Kg:sb.rpePer5Kg??db.rpePer5Kg,recPctPer5Kg:sb.recPctPer5Kg??db.recPctPer5Kg}
+  bands:{list:bl.length?bl:db.list.slice(),refKg:sb.refKg??db.refKg,repPctPer5Kg:sb.repPctPer5Kg??db.repPctPer5Kg,rpePer5Kg:sb.rpePer5Kg??db.rpePer5Kg,recPctPer5Kg:sb.recPctPer5Kg??db.recPctPer5Kg},
+  notesFab:s.notesFab??CFG_DEFAULT.notesFab
 };}
 export const all7=[1,2,3,4,5,6,7];

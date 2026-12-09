@@ -43,7 +43,7 @@ const SCENARIOS = [
     testInterval: 28, schedLog: [], oneoff: [], pain: { tendonKol: 2, tendonDiz: 3 },
     painLog: [{ s: 'tendonKol', level: 2, t: now - 2 * H }, { s: 'tendonDiz', level: 3, t: now - H }], painAction: [],
     cfg: { overloadMult: 1.2, bands: { list: [5, 10, 15, 25, 35], refKg: 15, repPctPer5Kg: 15, rpePer5Kg: 1, recPctPer5Kg: 10 } },
-    sessionNames: { 3: 'Mobilite günü' }, custom: [],
+    sessionNames: { 3: 'Mobilite günü' }, notes: [{ id: 'n_1', text: 'Haftaya yüzme eklemeyi dene', done: false, t: now - 4 * H }], custom: [],
     rehab: { exercises: [{ id: 'rehab_1', def: { name: 'Omuz rotasyonu', note: '', pattern: 'Rehab', unit: 'tekrar', days: [1, 3, 5], rpe: 4,
       impact: false, halfRec: false, step: 0, tempo: '', recovery: '', muscles: { omuz: 1 }, systems: { tendonItme: 1 },
       targets: [{ sets: 2, v: 10 }, { sets: 2, v: 10 }, { sets: 2, v: 10 }, { sets: 2, v: 10 }] } }],
@@ -185,6 +185,17 @@ if (argIdx > 0) {
     addOneoff(e.id, key); if (!oneoffIds(key).includes(e.id)) throw new Error('eklenmedi');
     openOneoffPicker(); U.tab = 0; render();
     removeOneoff(e.id, key); if (oneoffIds(key).includes(e.id)) throw new Error('kaldırılmadı');
+    closeOverlay();
+  });
+  const { openNotes } = await imp('ui/notlar.js');
+  const { addNote, toggleNote, removeNote } = await imp('eylemler.js');
+  check('spor notları: sheet açılır, ekle/işaretle/sil çalışır', () => {
+    const before = S.notes.length;
+    addNote('Test notu'); if (S.notes.length !== before + 1) throw new Error('not eklenmedi');
+    const nid = S.notes[0].id;
+    toggleNote(nid); if (!S.notes[0].done) throw new Error('tamamlandı işaretlenmedi');
+    openNotes(); if (!overlay.innerHTML.includes('Spor notları') || !overlay.innerHTML.includes('Test notu')) throw new Error('notlar sheet açılmadı');
+    removeNote(nid); if (S.notes.length !== before) throw new Error('not silinmedi');
     closeOverlay();
   });
   if (label.startsWith('Eski taksonomi')) check('v2 migrasyonu: kas/tendon anahtarları kalmadı', () => {

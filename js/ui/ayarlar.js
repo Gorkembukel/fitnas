@@ -34,6 +34,11 @@ export function openSettings(){
       <div style="flex:1"><div style="font-weight:500">Tema ve görünüm</div><div class="muted small">${paletteLabel()} · ${themeLabel()}</div></div>
       <span style="font-size:20px">›</span></div>
     <hr class="d">
+    <div class="swrow" style="padding:10px 4px">
+      <label class="sw"><input type="checkbox" id="snotesfab" ${S.cfg.notesFab?'checked':''}><span class="tr"></span><span class="kn"></span></label>
+      <div style="flex:1"><div style="font-weight:500">Yüzen not butonu</div><div class="muted small">Sağ altta hızlı not ekleme butonu göster</div></div>
+    </div>
+    <hr class="d">
     <div style="display:flex;align-items:center;gap:16px;padding:12px 4px;cursor:pointer" id="spt"><div style="font-size:22px">🤖</div>
       <div style="flex:1"><div style="font-weight:500">PT için program özeti al</div><div class="muted small">Güncel program, bantlar, son kayıtlar ve ağrı promptu</div></div>
       <span style="font-size:20px">›</span></div>
@@ -51,6 +56,7 @@ export function openSettings(){
   overlay.querySelector('#sdate').onchange=ev=>{if(ev.target.value){setStart(new Date(ev.target.value+'T00:00:00'));closeOverlay();}};
   overlay.querySelector('#sint').onchange=ev=>setTestInterval(+ev.target.value);
   overlay.querySelector('#stheme').onclick=()=>openThemeSheet();
+  overlay.querySelector('#snotesfab').onchange=ev=>setCfg('notesFab',ev.target.checked);
   overlay.querySelector('#spt').onclick=()=>openPtPrompt();
   overlay.querySelector('#scloud').onclick=()=>openCloud();
   overlay.querySelector('#scfg').onclick=()=>openConfig();

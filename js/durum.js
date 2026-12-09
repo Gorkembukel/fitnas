@@ -10,7 +10,7 @@ import {dOnly} from './yardimcilar.js';
 export const KEY='antrenman_takip_v2';
 export const S={
   start:dOnly(new Date()), active:new Set(), logs:[], custom:[], signals:{}, metrics:[],
-  overrides:{}, maxes:[], testInterval:28, schedLog:[], oneoff:[], pain:{}, painLog:[], painAction:[], cfg:mergeCfg(), sessionNames:{}, _idx:{},
+  overrides:{}, maxes:[], testInterval:28, schedLog:[], oneoff:[], pain:{}, painLog:[], painAction:[], notes:[], cfg:mergeCfg(), sessionNames:{}, _idx:{},
   rehab:{exercises:[],active:new Set(),logs:[]}, // ana sistemden tamamen izole: S.all()/S.ex()/sysRecovery/painStatus hiçbirinin girdisi değildir
   all(){return [...kCatalog.map(b=>this._idx[b.id]), ...this.custom.map(c=>this._idx[c.id])];},
   ex(id){return this._idx[id];},
@@ -35,7 +35,7 @@ export function customFromJ(j){const d=j.def;return E(j.id,d.name,{pattern:d.pat
   muscles:d.muscles,systems:d.systems,days:d.days,targets:d.targets,rpe:d.rpe,step:d.step,impact:d.impact,halfRec:d.halfRec,note:d.note,tempo:d.tempo||'',recovery:d.recovery||'',
   bandMode:d.bandMode||'',band:d.band??null,bandCfg:cloneBandCfg(d.bandCfg)});}
 export function serialize(){return {start:S.start.toISOString(),active:[...S.active],logs:S.logs,metrics:S.metrics,
-  signals:S.signals,overrides:S.overrides,maxes:S.maxes,testInterval:S.testInterval,schedLog:S.schedLog,oneoff:S.oneoff,pain:S.pain,painLog:S.painLog,painAction:S.painAction,cfg:S.cfg,sessionNames:S.sessionNames,custom:S.custom.map(customToJ),
+  signals:S.signals,overrides:S.overrides,maxes:S.maxes,testInterval:S.testInterval,schedLog:S.schedLog,oneoff:S.oneoff,pain:S.pain,painLog:S.painLog,painAction:S.painAction,notes:S.notes,cfg:S.cfg,sessionNames:S.sessionNames,custom:S.custom.map(customToJ),
   rehab:{exercises:S.rehab.exercises.map(customToJ),active:[...S.rehab.active],logs:S.rehab.logs},
   updatedAt:S._updatedAt||Date.now()};}
 export function migrateTendon(){
@@ -53,7 +53,7 @@ export function applyState(d){
   S.reindex();
   S.active=new Set(d.active&&d.active.length?d.active:defaultActive());
   S.logs=d.logs||[];S.metrics=d.metrics||[];S.signals=d.signals||{};
-  S.maxes=d.maxes||[];S.testInterval=d.testInterval||28;S.schedLog=d.schedLog||[];S.oneoff=d.oneoff||[];S.pain=d.pain||{};S.painLog=d.painLog||[];S.painAction=d.painAction||[];S.cfg=mergeCfg(d.cfg);S.sessionNames=d.sessionNames||{};
+  S.maxes=d.maxes||[];S.testInterval=d.testInterval||28;S.schedLog=d.schedLog||[];S.oneoff=d.oneoff||[];S.pain=d.pain||{};S.painLog=d.painLog||[];S.painAction=d.painAction||[];S.notes=d.notes||[];S.cfg=mergeCfg(d.cfg);S.sessionNames=d.sessionNames||{};
   const r=d.rehab||{};S.rehab={exercises:(r.exercises||[]).map(customFromJ),active:new Set(r.active||[]),logs:r.logs||[]};
   S._updatedAt=d.updatedAt||Date.now();
 }
@@ -68,7 +68,7 @@ export function load(){
 export function migrateV1(d){
   S.start=d.start?dOnly(new Date(d.start)):dOnly(new Date());
   S.logs=d.logs||[];S.metrics=d.metrics||[];S.signals=d.signals||{};
-  S.overrides={};S.maxes=[];S.testInterval=28;S.schedLog=[];S.oneoff=[];S.pain={};S.painLog=[];S.painAction=[];S.cfg=mergeCfg();S.sessionNames={};
+  S.overrides={};S.maxes=[];S.testInterval=28;S.schedLog=[];S.oneoff=[];S.pain={};S.painLog=[];S.painAction=[];S.notes=[];S.cfg=mergeCfg();S.sessionNames={};
   S.rehab={exercises:[],active:new Set(),logs:[]};
   S.custom=(d.custom||[]).map(j=>{const muscles={},systems={};for(const n of (j.m||[]))muscles[n]=1;for(const n of (j.s||[]))systems[n]=1;
     const t={sets:j.sets,v:j.v};return E(j.id,j.name,{pattern:j.pattern||'Özel',unit:j.unit,grp:'Özel',custom:true,muscles,systems,days:j.days,targets:[t,{...t},{...t},{...t}],rpe:j.rpe});});

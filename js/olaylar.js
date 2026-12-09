@@ -12,6 +12,7 @@ import {openInterval,openMax} from './sayfalar/rekor.js';
 import {openSettings,openPtPrompt} from './ui/ayarlar.js';
 import {U} from './ui/durum-ui.js';
 import {openEditor} from './ui/editor.js';
+import {openNotes} from './ui/notlar.js';
 import {closeOverlay,openDialog,overlay,showToast} from './ui/overlay.js';
 import {render} from './ui/render.js';
 import {openMetro,openTimer} from './ui/zamanlayici.js';
@@ -24,6 +25,7 @@ document.body.addEventListener('click',ev=>{
   const act=el.dataset.act,id=el.dataset.id;window._sc=document.getElementById('content').scrollTop;
   switch(act){
     case 'settings':openSettings();break;
+    case 'notes':openNotes();break;
     case 'ptprompt':openPtPrompt();break;
     case 'resettoday':openDialog(`<div class="title-md">Bugünkü veriler sıfırlansın mı?</div><div class="muted small" style="margin-top:8px">Bugün kaydettiğin setler ve işaretler silinir. Program, geçmiş, rekorlar ve ölçümler etkilenmez.</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:18px"><button class="text" data-close>Vazgeç</button><button class="fill" id="tdo2">Bugünü sıfırla</button></div>`);overlay.querySelector('#tdo2').onclick=()=>{resetToday();closeOverlay();};break;
     case 'sig':toggleSignal(dayKey(dOnly(new Date())),el.dataset.area);break;
