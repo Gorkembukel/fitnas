@@ -1,9 +1,10 @@
 // Ayarlar ve "Analiz ve kurallar" ekranı.
 import {S,applyState,changed,serialize} from '../durum.js';
 import {resetAll,resetCfg,resetToday,setCfg,setStart,setTestInterval} from '../eylemler.js';
+import {kCatalog} from '../katalog.js';
 import {buildPtPrompt} from '../mantik/analiz.js';
 import {weekNo} from '../mantik/program.js';
-import {SINFO,S_ORDER,kDayShort,kIntervals} from '../sabitler.js';
+import {M_ORDER,SINFO,S_ORDER,kDayShort,kIntervals} from '../sabitler.js';
 import {cloudStatusText,openCloud} from './bulut-ekrani.js';
 import {sec} from './html.js';
 import {closeOverlay,openDialog,openSheet,overlay,showToast} from './overlay.js';
@@ -161,7 +162,50 @@ export function openPtPrompt(days=14){
     showToast(ok?'PT özeti panoya kopyalandı':'Metni kutudan seçip kopyalayabilirsin');
   };
 }
+export function buildBackupSchema(){
+  const cat=kCatalog.map(e=>`${e.id} (${e.name})`).join(', ');
+  return `Antrenman Takip JSON Yedek Formatı (applyState):
+{
+  "start": "YYYY-MM-DDT00:00:00.000Z", // Program başlangıç tarihi (ISO)
+  "active": ["push", "squat"],            // Aktif egzersiz ID'leri
+  "logs": [                               // Set kayıtları (t: ms timestamp, v: tekrar/sn/dk, r: RPE 1-10, b?: bant kg)
+    { "e": "push", "t": 1733788800000, "v": 10, "r": 6 }
+  ],
+  "overrides": {                          // Yerleşik egzersiz düzenlemeleri (isteğe bağlı)
+    "push": {
+      "name": "Şınav", "note": "", "pattern": "İtme · yatay", "unit": "tekrar",
+      "days": [1, 3, 5], "rpe": 6, "impact": false, "halfRec": true, "step": 1,
+      "tempo": "2-0-1-0", "recovery": "",
+      "muscles": { "gogus": 1, "triseps": 0.5 },
+      "systems": { "kasItme": 1, "tendonItme": 0.5 },
+      "targets": [{"sets":3,"v":8},{"sets":3,"v":10},{"sets":3,"v":12},{"sets":2,"v":8}]
+    }
+  },
+  "custom": [                             // Özel egzersizler: [{ "id": "c_1", "def": { ...overrides ile aynı... } }]
+  ],
+  "notes": [                              // Spor notları
+    { "id": "n_1", "text": "Not metni", "done": false, "t": 1733788800000 }
+  ],
+  "metrics": [ { "k": "Kilo (kg)", "v": 78.5, "t": 1733788800000 } ],
+  "maxes": [ { "e": "push", "v": 25, "t": 1733788800000 } ],
+  "testInterval": 28,
+  "sessionNames": { "1": "Üst itme" },
+  "pain": {}, "painLog": [], "painAction": [], "schedLog": [], "oneoff": [],
+  "signals": {},
+  "updatedAt": 1733788800000
+}
+
+Geçerli kas anahtarları (muscles, 1=ana, 0.5=yardımcı):
+${M_ORDER.join(', ')}
+
+Geçerli sistem anahtarları (systems, 1=ana, 0.5=yardımcı):
+${S_ORDER.join(', ')}
+
+Yerleşik egzersiz ID'leri:
+${cat}`;
+}
 export function openBackupSheet(){
+  const schema=buildBackupSchema();
   openSheet(`<div style="display:flex;align-items:center;gap:8px"><div class="title-lg" style="flex:1">💾 Yedek al / geri yükle</div><button class="text" id="bkback">‹ Ayarlar</button></div>
     <div class="muted small" style="margin:6px 0 12px">Tüm programın, kayıtların, notların ve ayarların tek bir JSON dosyasında saklanır.</div>
     <button class="fill block" id="bkdl">⬇️ Yedeği indir (JSON)</button>
@@ -170,7 +214,22 @@ export function openBackupSheet(){
     <textarea id="bktxt" rows="6" placeholder='{"start":...,"logs":[...]}'></textarea>
     <div class="errmsg" id="bkerr" style="display:none"></div>
     <div style="height:8px"></div>
-    <button class="out block" id="bkload">♻️ JSON'dan geri yükle</button>`);
+    <button class="out block" id="bkload">♻️ JSON'dan geri yükle</button>
+    <div style="height:12px"></div>
+    <details class="ex"><summary style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-weight:600;font-size:13.5px">📋 JSON formatı (başka ajanlar için)</span><span class="chev">▾</span></summary>
+      <div class="body">
+        <textarea id="bksch" readonly rows="10" style="font-size:11.5px;line-height:1.4;font-family:ui-monospace,Consolas,monospace"></textarea>
+        <div style="height:8px"></div>
+        <button type="button" class="tonal block" id="bkcopy">📋 Formatı kopyala</button>
+      </div>
+    </details>`);
+  const schEl=overlay.querySelector('#bksch');if(schEl)schEl.value=schema;
+  overlay.querySelector('#bkcopy').onclick=async()=>{
+    let ok=false;
+    try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(schema);ok=true;}}catch(e){}
+    if(!ok&&schEl){try{schEl.focus();schEl.select();ok=!!(document.execCommand&&document.execCommand('copy'));}catch(e){}}
+    showToast(ok?'JSON formatı panoya kopyalandı':'Metni kutudan seçip kopyalayabilirsin');
+  };
   overlay.querySelector('#bkback').onclick=()=>openSettings();
   overlay.querySelector('#bkdl').onclick=()=>{
     const json=JSON.stringify(serialize(),null,2);
