@@ -58,7 +58,7 @@ export const CFG_DEFAULT={
   rpe:{f8:1,f7:0.75,f6:0.5,f5:0.35,f0:0.2}, impactFactor:0.75, lookbackHours:96, overloadMult:1, setContrib:0.5,
   halfDays:[3,7], gtgRpe:5, spaceMinHours:24,
   painHalfLevel:2, painSkipLevel:3, painStrain:[0,12,24,48],
-  bands:{list:[5,10,15,25,35],refKg:15,repPctPer5Kg:15,rpePer5Kg:1,recPctPer5Kg:10},
+  bands:{list:[5,10,15,25,35],refKg:15,repPctPer5Kg:15,rpePer5Kg:1,recPctPer5Kg:10},weights:{list:[10,20],refKg:10,repPctPer5Kg:10,rpePer5Kg:1,recPctPer5Kg:12},
   notesFab:true
 };
 export function mergeCfg(s){s=s||{};const db=CFG_DEFAULT.bands,sb=s.bands||{};
